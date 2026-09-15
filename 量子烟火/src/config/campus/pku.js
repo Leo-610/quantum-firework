@@ -34,7 +34,7 @@ export default {
   shortName: '北大',
   englishName: 'Peking University',
   englishShort: 'PKU',
-  siteUrl: 'https://pku.app',
+  siteUrl: 'https://pku.cards',
   mapCanvasText: 'PKU',
   heritageLabel: '燕园渊源',
   weatherLabel: '燕园',
@@ -49,10 +49,10 @@ export default {
   },
 
   assets: {
-    badge: '/campus/pku/badge.svg',
-    badgeWhite: '/campus/pku/badge-white.svg',
-    wordmark: '/campus/pku/wordmark.svg',
-    wordmarkLight: '/campus/pku/wordmark-light.svg',
+    badge: '/campus/pku/badge.png',
+    badgeWhite: '/campus/pku/badge-white.png',
+    wordmark: '/campus/pku/wordmark.png',
+    wordmarkLight: '/campus/pku/wordmark-light.png',
   },
 
   shareMeta: {

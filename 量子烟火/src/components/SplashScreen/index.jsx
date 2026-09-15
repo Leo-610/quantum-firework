@@ -40,6 +40,9 @@ function CampusBrand({ blend = 0 }) {
         alt={`${campus.name} ${campus.englishName}`}
         className="splash-bjtu-wordmark"
       />
+      {campus.id === 'pku' && (
+        <p className="splash-bjtu-en">{campus.englishName.toUpperCase()}</p>
+      )}
     </motion.div>
   )
 }

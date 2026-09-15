@@ -60,6 +60,7 @@
         <div class="qf-inline-splash__shimmer qf-inline-splash__shimmer--badge"></div>
         <img class="qf-inline-splash__badge" src="/bjtu-badge-white.png" alt="" width="56" height="56" />
         <img class="qf-inline-splash__wordmark" src="/bjtu-wordmark-light.png" alt="北京交通大学" />
+        <p class="qf-inline-splash__campus-en">BEIJING JIAOTONG UNIVERSITY</p>
         <div class="qf-inline-splash__shimmer qf-inline-splash__shimmer--icon"></div>
         <img class="qf-inline-splash__icon" src="/app-icon.png" alt="" width="96" height="96" />
         <img class="qf-inline-splash__logo" src="/logo-horizontal.png" alt="量子烟火" />
@@ -134,10 +135,19 @@
       .qf-inline-splash__wordmark {
         width: min(70vw, 200px);
         height: auto;
-        margin: 0 auto 16px;
+        margin: 0 auto 6px;
         display: block;
         opacity: 0.85;
         filter: drop-shadow(0 0 8px rgba(15,240,252,0.15));
+      }
+      .qf-inline-splash__campus-en {
+        margin: 0 0 16px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.28em;
+        text-indent: 0.28em;
+        color: rgba(15,240,252,0.72);
       }
       .qf-inline-splash__icon {
         width: 96px; height: 96px;
