@@ -1,10 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Utensils, MessageSquareText, Sparkles, Flame, Copy, Check } from 'lucide-react'
+import { Building2, Utensils, MessageSquareText, Sparkles, Flame, Copy, Check, Clock, ChevronDown, Download } from 'lucide-react'
 import { runFoodWorkflow } from '../../api/coze'
 import { CAMPUS_LANDMARKS, flyTo } from '../../api/amap'
 import { CAMPUS_CANTEENS } from '../../config/campus'
 import { useWorldStore } from '../../store/worldStore'
+import { useFoodStore } from '../../store/foodStore'
 import RadarChart from './RadarChart'
 import StyleRewriter from './StyleRewriter'
 import OuterFoodDisclaimer, { FoodResultNotice } from './OuterFoodDisclaimer'
@@ -30,6 +31,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
     })
   }, [])
   const mapInstance = useWorldStore(s => s.mapInstance)
+  const addLog = useFoodStore(s => s.addLog)
 
   useEffect(() => {
     if (!mapInstance) return
@@ -63,12 +65,24 @@ export default function OuterWorldPanel({ isMobile = false }) {
     setError(null)
 
     try {
+      const dish = dishName || '今日特供'
       const data = await runFoodWorkflow({
-        dishName: dishName || '今日特供',
+        dishName: dish,
         userText: review,
         targetStyle: style,
       })
       setResult(data)
+      const canteen = CANTEENS.find(c => c.id === selectedCanteen)
+      addLog({
+        canteenId: selectedCanteen,
+        canteenName: canteen?.name || '',
+        dishName: dish,
+        review,
+        styleId: data.style_id || style,
+        styleLabel: STYLE_LABELS[data.style_id || style] || STYLE_LABELS[style],
+        rewritten_text: data.rewritten_text || '',
+        radar_data: data.radar_data || null,
+      })
     } catch (e) {
       console.error('美食工作流错误:', e)
       setError('文豪出走神了，稍候再试试？')
@@ -220,6 +234,9 @@ export default function OuterWorldPanel({ isMobile = false }) {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <FoodHistoryStats />
+      <FoodHistory />
     </div>
   )
 }
@@ -238,3 +255,154 @@ const STYLE_LABELS = {
   luban:   '鲁班手札',
   manual:  '说明书',
 }
+
+function FoodHistoryStats() {
+  const logs = useFoodStore(s => s.logs)
+  if (logs.length === 0) {
+    return (
+      <div className="glass-outer p-4 rounded-xl text-center border border-orange-400/10">
+        <p className="text-xs text-orange-400/40 font-mono leading-relaxed">
+          还没有烟火落地<br />
+          <span className="text-orange-400/60">吐槽一道菜，留下今天的记录</span>
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="glass-outer p-3 rounded-xl text-center">
+      <p className="text-xs text-orange-400/50 font-mono">
+        你在食堂共记下了
+        <span className="neon-text-orange text-base mx-2 font-bold">{logs.length}</span>
+        条烟火
+      </p>
+    </div>
+  )
+}
+
+/** 表世界历史 — 折叠展开，最多显示最近 10 条，可导出 JSON */
+function FoodHistory() {
+  const logs = useFoodStore(s => s.logs)
+  const [open, setOpen] = useState(false)
+  const [exportInfo, setExportInfo] = useState(null)
+
+  if (logs.length === 0) return null
+
+  const recent = [...logs].reverse().slice(0, 10)
+
+  const formatTime = (iso) => {
+    const d = new Date(iso)
+    const mo = d.getMonth() + 1
+    const da = d.getDate()
+    const hh = String(d.getHours()).padStart(2, '0')
+    const mm = String(d.getMinutes()).padStart(2, '0')
+    return `${mo}/${da} ${hh}:${mm}`
+  }
+
+  const buildTopStyles = (list) => {
+    const counts = list.reduce((acc, item) => {
+      const key = item.styleLabel || STYLE_LABELS[item.styleId] || '未知'
+      acc[key] = (acc[key] || 0) + 1
+      return acc
+    }, {})
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([style, count]) => `${style}×${count}`)
+  }
+
+  const handleExport = () => {
+    if (logs.length === 0) return
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      count: logs.length,
+      logs,
+    }
+    const json = JSON.stringify(payload, null, 2)
+    const blob = new Blob([json], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    const fileName = `quantum-fireworks-foods-${Date.now()}.json`
+    a.download = fileName
+    a.click()
+    URL.revokeObjectURL(url)
+
+    const last = logs[logs.length - 1]
+    setExportInfo({
+      fileName,
+      sizeKb: (blob.size / 1024).toFixed(1),
+      latestTime: last?.timestamp ? formatTime(last.timestamp) : '未知',
+      topStyles: buildTopStyles(logs),
+    })
+  }
+
+  return (
+    <div className="glass-outer rounded-xl overflow-hidden">
+      <div className="w-full flex items-center justify-between px-4 py-3 text-xs font-mono text-orange-400/60">
+        <button
+          type="button"
+          onClick={() => setOpen(v => !v)}
+          className="inline-flex items-center gap-1.5 hover:text-orange-400/90 transition-colors"
+        >
+          <Clock size={12} /> 烟火历史 · {logs.length} 条
+          <ChevronDown
+            size={14}
+            className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={handleExport}
+          className="inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md border border-orange-400/20 text-orange-300/70 hover:text-orange-200 transition-colors"
+          title="导出食堂记录 JSON"
+        >
+          <Download size={12} /> 导出
+        </button>
+      </div>
+
+      {exportInfo && (
+        <div className="px-4 pb-3">
+          <div className="rounded-lg border border-orange-400/15 bg-orange-400/04 p-3">
+            <div className="text-[10px] font-mono text-orange-400/70">已导出 JSON · {exportInfo.sizeKb} KB</div>
+            <div className="text-xs text-orange-100/80 mt-1 truncate">{exportInfo.fileName}</div>
+            <div className="text-[10px] text-orange-400/50 mt-1">
+              最新记录：{exportInfo.latestTime} · Top：{exportInfo.topStyles.join(' / ')}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.3 }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-3 flex flex-col gap-2">
+              {recent.map((item, i) => (
+                <div key={item.id ?? i} className="flex items-start gap-2 border-l-2 border-orange-400/20 pl-3">
+                  <span className="text-base leading-none mt-0.5">🍜</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[10px] text-orange-400/40 font-mono">
+                      {formatTime(item.timestamp)} · {item.canteenName || '食堂'} · {item.styleLabel || STYLE_LABELS[item.styleId] || ''}
+                    </p>
+                    <p className="text-xs text-orange-100/60 leading-relaxed truncate">
+                      {(item.dishName ? `${item.dishName} · ` : '')}
+                      {(item.rewritten_text || item.review || '').slice(0, 40)}
+                      {(item.rewritten_text || item.review || '').length > 40 ? '…' : ''}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
