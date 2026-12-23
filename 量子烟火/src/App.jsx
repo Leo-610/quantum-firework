@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { v4 as uuidv4 } from 'uuid'
 import { Menu, X, Sparkles, ChevronDown, Atom, Flame } from 'lucide-react'
@@ -6,9 +6,10 @@ import { AppIconMark } from './components/BrandAssets'
 import MapCanvas from './components/MapCanvas'
 import HeritageStoryCard from './components/MapCanvas/HeritageStoryCard'
 import CounselingCard from './components/MapCanvas/CounselingCard'
+import PlaceActionCard from './components/MapCanvas/PlaceActionCard'
 import WorldSwitch from './components/WorldSwitch'
 import InnerWorldPanel from './components/InnerWorld'
-import OuterWorldPanel from './components/OuterWorld'
+const OuterWorldPanel = lazy(() => import('./components/OuterWorld'))
 import { useWorldStore } from './store/worldStore'
 import { useEmotionStore } from './store/emotionStore'
 import { useIsMobile } from './hooks/useMediaQuery'
@@ -108,6 +109,7 @@ export default function App() {
       <div className="landmark-overlays" aria-live="polite">
         <HeritageStoryCard />
         <CounselingCard />
+        <PlaceActionCard />
       </div>
 
       <div className="world-atmosphere" aria-hidden="true" />
@@ -317,7 +319,15 @@ export default function App() {
                     exit={{ opacity: 0, x: isMobile ? 0 : -20, y: isMobile ? -8 : 0 }}
                     transition={{ duration: 0.3 }}
                   >
-                    <OuterWorldPanel isMobile={isMobile} />
+                    <Suspense
+                      fallback={
+                        <div className="p-6 text-center text-xs font-mono text-orange-300/60">
+                          正在加载表世界烟火面板…
+                        </div>
+                      }
+                    >
+                      <OuterWorldPanel isMobile={isMobile} />
+                    </Suspense>
                   </motion.div>
                 )}
               </AnimatePresence>

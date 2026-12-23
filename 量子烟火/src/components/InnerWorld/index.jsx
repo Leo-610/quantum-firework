@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download, EyeOff, ShieldCheck, Trash2, CheckCircle2, Trees, Coffee, TrainFront, Store, Mic, MicOff, Moon, Sparkles } from 'lucide-react'
 import { useEmotionStore } from '../../store/emotionStore'
@@ -64,8 +64,15 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [crisisVisible, setCrisisVisible] = useState(false)
 
   const { aiResponse, isProcessing, latestEcho } = useEmotionStore()
-  const { userId, nightWatch, toggleNightWatch } = useWorldStore()
+  const { userId, nightWatch, toggleNightWatch, preferredInnerLocationId, clearPreferredTargets } = useWorldStore()
   const weatherTheme = useWeatherStore(s => s.theme)
+
+  useEffect(() => {
+    if (preferredInnerLocationId && LOCATIONS.some(l => l.id === preferredInnerLocationId)) {
+      setSelectedLoc(preferredInnerLocationId)
+      clearPreferredTargets()
+    }
+  }, [preferredInnerLocationId, clearPreferredTargets])
   const weatherLive = useWeatherStore(s => s.live)
   const { sendMessage } = useCozeChat()
   const addPlant = useEmotionStore(s => s.addPlant)

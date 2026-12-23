@@ -1,14 +1,23 @@
 import React, { useEffect, useRef } from 'react'
-import * as echarts from 'echarts'
+import * as echarts from 'echarts/core'
+import { RadarChart as EChartsRadar } from 'echarts/charts'
+import { CanvasRenderer } from 'echarts/renderers'
 import { motion } from 'framer-motion'
 import { Gauge, Info } from 'lucide-react'
+import { campus } from '../../config/campus'
 import { RadarDataNotice } from './OuterFoodDisclaimer'
+
+echarts.use([EChartsRadar, CanvasRenderer])
+
+const isCommunity = campus.sceneType === 'community'
+const SHAKE_LABEL = isCommunity ? '分量诚意' : '阿姨手抖'
+const SHAKE_DESC = isCommunity ? '分量诚意：分量与出品稳定性' : '阿姨手抖：出餐稳定性'
 
 const INDICATORS = [
   { name: '性价比',    max: 10 },
   { name: '抗饿度',   max: 10 },
   { name: '排队难度', max: 10 },
-  { name: '阿姨手抖', max: 10 },
+  { name: SHAKE_LABEL, max: 10 },
   { name: '踩雷率',   max: 10 },
 ]
 
@@ -125,7 +134,7 @@ export default function RadarChart({ data, title, rarityClass = 'rarity-rare', i
                   <div className="hover-tip-item">性价比：同价位体验</div>
                   <div className="hover-tip-item">抗饿度：饱腹持久</div>
                   <div className="hover-tip-item">排队难度：越低分越高</div>
-                  <div className="hover-tip-item">阿姨手抖：出餐稳定性</div>
+                  <div className="hover-tip-item">{SHAKE_DESC}</div>
                   <div className="hover-tip-item">踩雷率：越低分越高</div>
                 </div>
               </div>
@@ -165,7 +174,7 @@ export default function RadarChart({ data, title, rarityClass = 'rarity-rare', i
             <p>性价比：同价位体验</p>
             <p>抗饿度：饱腹持久</p>
             <p>排队难度：越低分越高</p>
-            <p>阿姨手抖：出餐稳定性</p>
+            <p>{SHAKE_DESC}</p>
             <p>踩雷率：越低分越高</p>
           </div>
         </details>

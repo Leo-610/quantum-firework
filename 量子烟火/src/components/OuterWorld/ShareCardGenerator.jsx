@@ -6,7 +6,7 @@ const RADAR_AXES = [
   { key: 'price', label: '性价比' },
   { key: 'fullness', label: '抗饿度' },
   { key: 'queue', label: '排队难度' },
-  { key: 'shake', label: '阿姨手抖' },
+  { key: 'shake', label: campus.sceneType === 'community' ? '分量诚意' : '阿姨手抖' },
   { key: 'risk', label: '踩雷率' },
 ]
 

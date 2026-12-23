@@ -33,7 +33,16 @@ export default function OuterWorldPanel({ isMobile = false }) {
     })
   }, [])
   const mapInstance = useWorldStore(s => s.mapInstance)
+  const preferredOuterPlaceId = useWorldStore(s => s.preferredOuterPlaceId)
+  const clearPreferredTargets = useWorldStore(s => s.clearPreferredTargets)
   const addLog = useFoodStore(s => s.addLog)
+
+  useEffect(() => {
+    if (preferredOuterPlaceId && CANTEENS.some(c => c.id === preferredOuterPlaceId)) {
+      setSelectedCanteen(preferredOuterPlaceId)
+      clearPreferredTargets()
+    }
+  }, [preferredOuterPlaceId, clearPreferredTargets])
 
   useEffect(() => {
     if (!mapInstance) return

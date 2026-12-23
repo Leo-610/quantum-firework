@@ -45,6 +45,19 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), campusHtmlPlugin(campus)],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return
+            if (id.includes('echarts') || id.includes('zrender')) return 'vendor-echarts'
+            if (id.includes('framer-motion')) return 'vendor-motion'
+            if (id.includes('lucide-react')) return 'vendor-icons'
+            if (id.includes('react') || id.includes('zustand') || id.includes('scheduler')) return 'vendor-react'
+          },
+        },
+      },
+    },
     define: {
       'import.meta.env.VITE_AMAP_KEY': JSON.stringify(env.VITE_AMAP_KEY || process.env.VITE_AMAP_KEY || ''),
       'import.meta.env.VITE_AMAP_SECURITY_CODE': JSON.stringify(env.VITE_AMAP_SECURITY_CODE || process.env.VITE_AMAP_SECURITY_CODE || ''),
