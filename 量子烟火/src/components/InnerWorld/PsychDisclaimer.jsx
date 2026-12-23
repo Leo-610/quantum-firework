@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { AlertTriangle, HeartHandshake, Phone, MapPin, ChevronDown } from 'lucide-react'
 import { PSYCH_DISCLAIMER } from '../../constants/disclaimers'
-import { getCounselingCenter } from '../../config/campus'
+import { campus, getCounselingCenter } from '../../config/campus'
 import { useWorldStore } from '../../store/worldStore'
 import { flyTo } from '../../api/amap'
 
@@ -46,7 +46,7 @@ export default function PsychDisclaimer() {
         aria-expanded={open}
       >
         <HeartHandshake size={13} />
-        <span>专业心理咨询 · 校内免费</span>
+        <span>{campus.supportToggleLabel || '专业心理咨询 · 校内免费'}</span>
         <ChevronDown size={14} className={`psych-disclaimer__chevron ${open ? 'is-open' : ''}`} />
       </button>
 
@@ -91,7 +91,7 @@ export default function PsychDisclaimer() {
 
           <button type="button" onClick={showOnMap} className="psych-disclaimer__map-btn touch-target">
             <MapPin size={13} />
-            在地图上查看心理中心位置
+            {campus.sceneType === 'community' ? '在地图上查看社区服务站位置' : '在地图上查看心理中心位置'}
           </button>
         </div>
       )}

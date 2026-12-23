@@ -22,7 +22,7 @@ export function useMap(containerId) {
   const buildingsRef = useRef(null)
   const markersRef = useRef([])
   const heatmapRef = useRef(null)
-  const pillarsRef = useRef([])
+  const pillarsRef = useRef(new Map())
   const coordPickerOffRef = useRef(null)
 
   const setMapInstance = useWorldStore(s => s.setMapInstance)
@@ -94,9 +94,15 @@ export function useMap(containerId) {
     applyWeatherToMap(mapRef.current, weatherTheme, { isMobile })
   }, [weatherTheme, isMobile])
 
-  // 热力图数据更新
+  // 热力图数据更新（支持清空）
   useEffect(() => {
-    if (!mapRef.current || heatmapData.length === 0) return
+    if (!mapRef.current) return
+    if (heatmapData.length === 0) {
+      if (heatmapRef.current) {
+        heatmapRef.current.setDataSet({ data: [], max: 10 })
+      }
+      return
+    }
     if (heatmapRef.current) {
       heatmapRef.current.setDataSet({ data: heatmapData, max: 10 })
     } else {
@@ -105,12 +111,35 @@ export function useMap(containerId) {
   }, [heatmapData])
 
   // 种植情绪植物光柱
-  const plantEmotion = useCallback(({ lng, lat, color }) => {
+  const plantEmotion = useCallback(({ id, lng, lat, color }) => {
     if (!mapRef.current) return
+    if (typeof lng !== 'number' || typeof lat !== 'number') return
     const elements = addEmotionPillar(mapRef.current, { lng, lat, color })
-    pillarsRef.current.push(...elements)
+    const key = id ?? `${lng},${lat},${Date.now()}`
+    pillarsRef.current.set(key, elements)
     flyTo(mapRef.current, { lng, lat, zoom: 18.5, pitch: 65 })
   }, [])
 
-  return { mapRef, buildingsRef, plantEmotion }
+  // 移除单条情绪植物光柱
+  const removeEmotionPillar = useCallback((id) => {
+    if (!mapRef.current || id == null) return
+    const elements = pillarsRef.current.get(id)
+    if (elements && elements.length > 0) {
+      mapRef.current.remove(elements)
+      pillarsRef.current.delete(id)
+    }
+  }, [])
+
+  // 清空所有情绪植物光柱
+  const clearEmotionPillars = useCallback(() => {
+    if (!mapRef.current) return
+    pillarsRef.current.forEach((elements) => {
+      if (elements && elements.length > 0) {
+        mapRef.current.remove(elements)
+      }
+    })
+    pillarsRef.current.clear()
+  }, [])
+
+  return { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars }
 }

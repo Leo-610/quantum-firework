@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Utensils, MessageSquareText, Sparkles, Flame, Copy, Check, Clock, ChevronDown, Download } from 'lucide-react'
+import { Building2, Utensils, MessageSquareText, Sparkles, Flame, Copy, Check, Clock, ChevronDown, Download, Trash2 } from 'lucide-react'
 import { runFoodWorkflow } from '../../api/coze'
 import { CAMPUS_LANDMARKS, flyTo } from '../../api/amap'
-import { CAMPUS_CANTEENS } from '../../config/campus'
+import { campus, CAMPUS_CANTEENS } from '../../config/campus'
 import { useWorldStore } from '../../store/worldStore'
 import { useFoodStore } from '../../store/foodStore'
 import RadarChart from './RadarChart'
@@ -106,10 +106,10 @@ export default function OuterWorldPanel({ isMobile = false }) {
 
       <OuterFoodDisclaimer />
 
-      {/* 食堂选择 */}
+      {/* 食堂/烟火点选择 */}
       <div>
         <p className="text-xs text-orange-400/60 mb-2 font-mono inline-flex items-center gap-1">
-          <Building2 size={12} /> 选择食堂
+          <Building2 size={12} /> {campus.outerPlaceLabel || '选择食堂'}
         </p>
         <div className={`flex gap-2 ${isMobile ? 'flex-col' : 'flex-col sm:flex-row'}`}>
           {CANTEENS.map(c => (
@@ -272,21 +272,35 @@ function FoodHistoryStats() {
   return (
     <div className="glass-outer p-3 rounded-xl text-center">
       <p className="text-xs text-orange-400/50 font-mono">
-        你在食堂共记下了
+        你在{campus.shortName}共记下了
         <span className="neon-text-orange text-base mx-2 font-bold">{logs.length}</span>
-        条烟火
+        条烟火（仅本机可见）
       </p>
     </div>
   )
 }
 
-/** 表世界历史 — 折叠展开，最多显示最近 10 条，可导出 JSON */
+/** 表世界历史 — 折叠展开，最多显示最近 10 条，支持导出、单删与清空 */
 function FoodHistory() {
   const logs = useFoodStore(s => s.logs)
+  const removeLog = useFoodStore(s => s.removeLog)
+  const clearLogs = useFoodStore(s => s.clearLogs)
   const [open, setOpen] = useState(false)
   const [exportInfo, setExportInfo] = useState(null)
+  const [confirmClear, setConfirmClear] = useState(false)
 
   if (logs.length === 0) return null
+
+  const handleClearAll = () => {
+    if (!confirmClear) {
+      setConfirmClear(true)
+      setTimeout(() => setConfirmClear(false), 4000)
+      return
+    }
+    clearLogs()
+    setConfirmClear(false)
+    setExportInfo(null)
+  }
 
   const recent = [...logs].reverse().slice(0, 10)
 
@@ -351,14 +365,29 @@ function FoodHistory() {
             className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
           />
         </button>
-        <button
-          type="button"
-          onClick={handleExport}
-          className="inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md border border-orange-400/20 text-orange-300/70 hover:text-orange-200 transition-colors"
-          title="导出食堂记录 JSON"
-        >
-          <Download size={12} /> 导出
-        </button>
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-md border border-orange-400/20 text-orange-300/70 hover:text-orange-200 transition-colors"
+            title="导出烟火记录 JSON"
+          >
+            <Download size={12} /> 导出
+          </button>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className={`inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-md border transition-colors
+              ${confirmClear
+                ? 'border-red-400/60 bg-red-500/20 text-red-200'
+                : 'border-orange-400/20 text-orange-300/60 hover:text-red-300 hover:border-red-400/40'
+              }
+            `}
+            title="清空全部本机烟火记录"
+          >
+            <Trash2 size={12} /> {confirmClear ? '确认清空？' : '清空'}
+          </button>
+        </div>
       </div>
 
       {exportInfo && (
@@ -388,7 +417,7 @@ function FoodHistory() {
                   <span className="text-base leading-none mt-0.5">🍜</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-[10px] text-orange-400/40 font-mono">
-                      {formatTime(item.timestamp)} · {item.canteenName || '食堂'} · {item.styleLabel || STYLE_LABELS[item.styleId] || ''}
+                      {formatTime(item.timestamp)} · {item.canteenName || '烟火点'} · {item.styleLabel || STYLE_LABELS[item.styleId] || ''}
                     </p>
                     <p className="text-xs text-orange-100/60 leading-relaxed truncate">
                       {(item.dishName ? `${item.dishName} · ` : '')}
@@ -396,6 +425,17 @@ function FoodHistory() {
                       {(item.rewritten_text || item.review || '').length > 40 ? '…' : ''}
                     </p>
                   </div>
+                  {item.id != null && (
+                    <button
+                      type="button"
+                      onClick={() => removeLog(item.id)}
+                      className="shrink-0 p-1 rounded text-orange-400/35 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                      title="删除这条记录"
+                      aria-label="删除这条记录"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

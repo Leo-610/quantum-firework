@@ -1083,9 +1083,9 @@ function mockEmotionWorkflow({ userText, location }) {
     selected = MOCK_PLANTS[Math.floor(Math.random() * MOCK_PLANTS.length)]
   }
 
-  // 根据位置调整植物（校园场景加成）
+  // 根据位置调整植物（未关联地点时不注入地点加成）
   let locationBonus = ''
-  if (location && location.name) {
+  if (location && !location.unlinked && location.name) {
     locationBonus = CAMPUS_EMOTION_LOCATION_MAP[location.name] || ''
   }
 

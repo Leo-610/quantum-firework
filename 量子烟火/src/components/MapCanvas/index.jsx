@@ -11,13 +11,15 @@ import BJTULights from './BJTULights'
 export default function MapCanvas() {
   const containerRef = useRef(null)
   const world = useWorldStore(s => s.world)
-  const { mapRef, buildingsRef, plantEmotion } = useMap('amap-container')
+  const { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars } = useMap('amap-container')
   const [mapReady, setMapReady] = useState(false)
 
-  // 将 plantEmotion 挂载到 window 供其他组件调用
+  // 将情绪光柱控制挂载到 window 供其他组件调用
   useEffect(() => {
     window.__qf_plantEmotion = plantEmotion
-  }, [plantEmotion])
+    window.__qf_removeEmotionPillar = removeEmotionPillar
+    window.__qf_clearEmotionPillars = clearEmotionPillars
+  }, [plantEmotion, removeEmotionPillar, clearEmotionPillars])
 
   // 检测地图是否加载完成
   useEffect(() => {

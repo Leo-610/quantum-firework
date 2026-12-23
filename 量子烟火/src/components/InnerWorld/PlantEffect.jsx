@@ -1,6 +1,6 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { Wind, Flower2, Waves, Sun, Sparkles, Sprout, X } from 'lucide-react'
+import { Wind, Flower2, Waves, Sun, Sparkles, Sprout, X, Undo2 } from 'lucide-react'
 
 const PLANT_ICONS = {
   '仙人掌': Sprout,
@@ -23,9 +23,11 @@ const PLANT_RARITY = {
 }
 
 /** 情绪植物种下效果卡片 */
-export default function PlantEffect({ plantData, onClose }) {
+export default function PlantEffect({ plantData, onClose, onWithdraw }) {
   const Icon = PLANT_ICONS[plantData.plantType] || Sprout
   const rarityClass = PLANT_RARITY[plantData.plantType] || 'rarity-common'
+  const isUnlinked = plantData.locationMode === 'unlinked'
+  const locLabel = plantData.locationName || '当前片区'
 
   return (
     <motion.div
@@ -78,14 +80,28 @@ export default function PlantEffect({ plantData, onClose }) {
 
       <div className="text-center">
         <p className="text-xs font-mono mb-1" style={{ color: plantData.color }}>
-          ✦ 已在地图上种下
+          {isUnlinked ? '✦ 已安放于私密空间' : '✦ 已在地图上种下'}
         </p>
         <p className="text-sm font-bold text-white">
           「{plantData.plantType}」
         </p>
-        <p className="text-xs text-cyan-400/50 mt-1">
-          代表你此刻的心境，永存于红果园
+        <p className="text-xs text-cyan-400/55 mt-1">
+          {isUnlinked
+            ? '代表你此刻的心境 · 未关联地图坐标 · 仅本机可见'
+            : `已粗略锚定于「${locLabel}」片区 · 仅本机可见`}
         </p>
+
+        {onWithdraw && (
+          <div className="mt-3 pt-2.5 border-t border-cyan-400/15 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => onWithdraw(plantData)}
+              className="relative z-10 inline-flex items-center gap-1.5 text-[11px] font-mono px-3 py-1.5 rounded-md border border-cyan-400/25 bg-cyan-400/05 text-cyan-300/80 hover:text-red-300 hover:border-red-400/40 hover:bg-red-500/10 transition-colors"
+            >
+              <Undo2 size={12} /> 撤回本次记录
+            </button>
+          </div>
+        )}
       </div>
 
       {/* 呼吸光效背景 */}

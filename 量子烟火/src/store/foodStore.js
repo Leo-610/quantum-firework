@@ -16,11 +16,25 @@ export const useFoodStore = create((set, get) => ({
   logs: safeLoadLogs(),
 
   addLog: (log) => {
-    const logs = [
-      ...get().logs,
-      { ...log, id: Date.now(), timestamp: new Date().toISOString() },
-    ]
+    const record = {
+      ...log,
+      id: log.id ?? Date.now(),
+      timestamp: log.timestamp ?? new Date().toISOString(),
+    }
+    const logs = [...get().logs, record]
     localStorage.setItem(STORAGE_KEY, JSON.stringify(logs))
     set({ logs })
+    return record
+  },
+
+  removeLog: (id) => {
+    const logs = get().logs.filter(item => item.id !== id)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs))
+    set({ logs })
+  },
+
+  clearLogs: () => {
+    localStorage.removeItem(STORAGE_KEY)
+    set({ logs: [] })
   },
 }))

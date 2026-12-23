@@ -1,15 +1,19 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download } from 'lucide-react'
+import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download, EyeOff, ShieldCheck, Trash2, CheckCircle2, Trees, Coffee, TrainFront, Store } from 'lucide-react'
 import { useEmotionStore } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { useCozeChat } from '../../hooks/useCozeChat'
 import { runEmotionWorkflow } from '../../api/coze'
-import { CAMPUS_INNER_LOCATIONS, getLiveCoords } from '../../config/campus'
+import { campus, CAMPUS_INNER_LOCATIONS, getLiveCoords } from '../../config/campus'
+import { INNER_PRIVACY_NOTICE } from '../../constants/disclaimers'
 import Sigil from '../Sigil'
 import EchoCard from './EchoCard'
 import PlantEffect from './PlantEffect'
 import PsychDisclaimer from './PsychDisclaimer'
+import CrisisGuardrail, { detectCrisisSignal } from './CrisisGuardrail'
+
+const UNLINKED_LOC_ID = 'unlinked'
 
 const LOC_ICONS = {
   siyuan: Landmark,
@@ -19,73 +23,127 @@ const LOC_ICONS = {
   field: Activity,
   dorm: Home,
   garden: Leaf,
+  park: Trees,
+  conv_store: Store,
+  metro: TrainFront,
+  community_lib: BookOpen,
+  corner_bench: Coffee,
+  home: Home,
 }
 
-const LOCATIONS = CAMPUS_INNER_LOCATIONS.map(loc => ({
-  ...loc,
-  Icon: LOC_ICONS[loc.id] || MapPin,
-}))
+const LOCATIONS = [
+  ...CAMPUS_INNER_LOCATIONS.map(loc => ({
+    ...loc,
+    Icon: LOC_ICONS[loc.id] || MapPin,
+  })),
+  {
+    id: UNLINKED_LOC_ID,
+    name: '不关联地点',
+    unlinked: true,
+    Icon: EyeOff,
+  },
+]
 
 /** 里世界主面板 */
 export default function InnerWorldPanel({ isMobile = false }) {
   const [input, setInput] = useState('')
-  const [selectedLoc, setSelectedLoc] = useState(CAMPUS_INNER_LOCATIONS[0]?.id || 'library')
+  const [selectedLoc, setSelectedLoc] = useState(CAMPUS_INNER_LOCATIONS[0]?.id || UNLINKED_LOC_ID)
+  const [ephemeralMode, setEphemeralMode] = useState(false)
+  const [privacyExpanded, setPrivacyExpanded] = useState(false)
   const [showPlant, setShowPlant] = useState(false)
   const [plantData, setPlantData] = useState(null)
   const [error, setError] = useState(null)
+  const [withdrawToast, setWithdrawToast] = useState(null)
+  const [crisisVisible, setCrisisVisible] = useState(false)
 
   const { aiResponse, isProcessing, latestEcho } = useEmotionStore()
   const { userId } = useWorldStore()
   const { sendMessage } = useCozeChat()
   const addPlant = useEmotionStore(s => s.addPlant)
+  const removePlant = useEmotionStore(s => s.removePlant)
   const setLatestEcho = useEmotionStore(s => s.setLatestEcho)
+
+  const isUnlinked = selectedLoc === UNLINKED_LOC_ID
+  const currentLocName = LOCATIONS.find(l => l.id === selectedLoc)?.name || campus.shortName
+
+  const handleWithdrawPlant = (target) => {
+    if (!target?.id) return
+    removePlant(target.id)
+    window.__qf_removeEmotionPillar?.(target.id)
+    if (plantData?.id === target.id) {
+      setShowPlant(false)
+      setPlantData(null)
+      setLatestEcho(null)
+    }
+    setWithdrawToast('已撤回该条记录，并同步清除本机存储与地图标记')
+    setTimeout(() => setWithdrawToast(null), 3500)
+  }
 
   const handleSubmit = async () => {
     if (!input.trim() || isProcessing) return
     setError(null)
+    setWithdrawToast(null)
 
-    const loc = getLiveCoords(selectedLoc)
-    const locName = LOCATIONS.find(l => l.id === selectedLoc)?.name || '校园'
-    if (!loc) return
+    if (detectCrisisSignal(input)) {
+      setCrisisVisible(true)
+    }
+
+    const loc = isUnlinked ? null : getLiveCoords(selectedLoc)
+    if (!isUnlinked && !loc) return
+
+    const locationPayload = isUnlinked
+      ? { name: '未关联地点', unlinked: true }
+      : { ...loc, name: currentLocName }
 
     // 1. 流式 AI 回应
     sendMessage({
       userInput: input,
-      location: { ...loc, name: locName },
+      location: locationPayload,
       userId: userId || 'anonymous',
     })
 
-    // 2. 情绪工作流（植物 + 回响）
-    try {
-      const result = await runEmotionWorkflow({
-        userText: input,
-        location: { ...loc, name: locName },
-      })
+    // 2. 情绪工作流（若开启「仅倾诉不留记录」，仅展示 AI 回应，不落盘不种图）
+    if (!ephemeralMode) {
+      try {
+        const result = await runEmotionWorkflow({
+          userText: input,
+          location: locationPayload,
+        })
 
-      const newPlant = {
-        lng: loc.lng,
-        lat: loc.lat,
-        plantType: result.plant_type,
-        color: result.plant_color,
-        glow: result.plant_glow,
-        echoText: result.echo_text,
+        const savedPlant = addPlant({
+          lng: isUnlinked ? null : loc.lng,
+          lat: isUnlinked ? null : loc.lat,
+          locationId: selectedLoc,
+          locationName: isUnlinked ? '未关联地点' : currentLocName,
+          locationMode: isUnlinked ? 'unlinked' : 'area',
+          plantType: result.plant_type,
+          color: result.plant_color,
+          glow: result.plant_glow,
+          echoText: result.echo_text,
+        })
+
+        setPlantData(savedPlant)
+        setLatestEcho(result.echo_text)
+        setShowPlant(true)
+
+        // 仅在关联地点时在地图升起光柱
+        if (!isUnlinked && loc) {
+          window.__qf_plantEmotion?.({
+            id: savedPlant.id,
+            lng: loc.lng,
+            lat: loc.lat,
+            color: result.plant_color,
+            glow: result.plant_glow,
+          })
+        }
+      } catch (e) {
+        console.error('情绪工作流错误:', e)
+        setError('感通失败，出了一点小问题 — 稍候再试试？')
       }
-
-      addPlant(newPlant)
-      setPlantData(newPlant)
-      setLatestEcho(result.echo_text)
-      setShowPlant(true)
-
-      // 地图光柱
-      window.__qf_plantEmotion?.({
-        lng: loc.lng,
-        lat: loc.lat,
-        color: result.plant_color,
-        glow: result.plant_glow,
-      })
-    } catch (e) {
-      console.error('情绪工作流错误:', e)
-      setError('感通失败，出了一点小问题 — 稍候再试试？')
+    } else {
+      setShowPlant(false)
+      setPlantData(null)
+      setLatestEcho(null)
     }
 
     setInput('')
@@ -106,18 +164,25 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
       <PsychDisclaimer />
 
-      {/* 位置选择 */}
+      {/* 位置选择（支持不关联地点） */}
       <div>
-        <p className="text-xs text-cyan-400/60 mb-2 font-mono inline-flex items-center gap-1">
-          <MapPin size={12} /> 当前位置
-        </p>
+        <div className="flex items-center justify-between mb-2">
+          <p className="text-xs text-cyan-400/60 font-mono inline-flex items-center gap-1">
+            <MapPin size={12} /> 安放位置（可选）
+          </p>
+          <span className="text-[10px] font-mono text-cyan-300/45">
+            {isUnlinked ? '不关联地图坐标' : '仅建筑/片区级坐标'}
+          </span>
+        </div>
         <div className={`grid gap-1.5 ${isMobile ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-3'}`}>
           {LOCATIONS.map(loc => (
             <button
               key={loc.id}
+              type="button"
               onClick={() => setSelectedLoc(loc.id)}
               className={`
                 transition-all duration-300 font-mono touch-target
+                ${loc.unlinked ? 'col-span-2 sm:col-span-3' : ''}
                 ${isMobile
                   ? `mobile-loc-chip ${selectedLoc === loc.id ? 'is-active' : ''}`
                   : `text-xs py-1.5 px-2 rounded ${
@@ -128,8 +193,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
                 }
               `}
             >
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center justify-center gap-1">
                 <loc.Icon size={12} /> {loc.name}
+                {loc.unlinked && <span className="text-[10px] opacity-65">（仅倾诉，不在地图留痕）</span>}
               </span>
             </button>
           ))}
@@ -138,19 +204,65 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
       {/* 输入区 */}
       <div>
-        <p className="text-xs text-cyan-400/60 mb-2 font-mono inline-flex items-center gap-1">
-          <MessageCircle size={12} /> 今天的你，怎么了
-        </p>
+        <div className="flex items-center justify-between mb-2 gap-2">
+          <p className="text-xs text-cyan-400/60 font-mono inline-flex items-center gap-1">
+            <MessageCircle size={12} /> 今天的你，怎么了
+          </p>
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={ephemeralMode}
+              onChange={e => setEphemeralMode(e.target.checked)}
+              className="accent-cyan-400 rounded cursor-pointer"
+            />
+            <span>仅倾诉不留记录</span>
+          </label>
+        </div>
         <textarea
           value={input}
-          onChange={e => { setInput(e.target.value); setError(null) }}
+          onChange={e => {
+            const val = e.target.value
+            setInput(val)
+            setError(null)
+            if (detectCrisisSignal(val)) setCrisisVisible(true)
+          }}
           onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) handleSubmit() }}
           placeholder={isMobile
-            ? '跑不出代码、绩点内耗、深夜 emo… 任何倾诉，这里都接住。'
-            : "跑不出代码、绩点内耗、深夜 emo...\n任何倾诉，这里都接住。（Ctrl+Enter 发送）"}
+            ? (campus.innerPlaceholderMobile || '跑不出代码、绩点内耗、深夜 emo… 任何倾诉，这里都接住。')
+            : (campus.innerPlaceholder || "跑不出代码、绩点内耗、深夜 emo...\n任何倾诉，这里都接住。（Ctrl+Enter 发送）")}
           rows={isMobile ? 3 : 4}
           className="cyber-input rarity-field w-full rounded-lg p-3 text-sm resize-none leading-relaxed"
         />
+
+        {/* 提交前隐私与撤回说明（输入框旁常驻） */}
+        <div className="mt-2 rounded-lg border border-cyan-400/15 bg-cyan-950/35 px-3 py-2 text-[11px] leading-relaxed text-cyan-100/75">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-cyan-300/90 font-medium">
+              <ShieldCheck size={13} className="text-emerald-300 shrink-0" />
+              可见范围 · 位置精度 · 撤回说明
+            </span>
+            <button
+              type="button"
+              onClick={() => setPrivacyExpanded(v => !v)}
+              className="text-[10px] font-mono text-cyan-400/65 hover:text-cyan-200 transition-colors shrink-0"
+            >
+              {privacyExpanded ? '收起说明' : '详细说明'}
+            </button>
+          </div>
+          <ul className="mt-1.5 space-y-0.5 text-[11px] text-cyan-100/70">
+            <li>• <span className="text-cyan-300/90">谁能看见</span>：{INNER_PRIVACY_NOTICE.visibility}</li>
+            <li>• <span className="text-cyan-300/90">位置精度</span>：{ephemeralMode
+              ? INNER_PRIVACY_NOTICE.ephemeral
+              : (isUnlinked ? INNER_PRIVACY_NOTICE.locationUnlinked : INNER_PRIVACY_NOTICE.locationLinked(currentLocName))}
+            </li>
+            <li>• <span className="text-cyan-300/90">如何撤回</span>：{INNER_PRIVACY_NOTICE.withdraw}</li>
+          </ul>
+          {privacyExpanded && (
+            <p className="mt-1.5 pt-1.5 border-t border-cyan-400/15 text-[10px] text-cyan-200/60">
+              {INNER_PRIVACY_NOTICE.details}
+            </p>
+          )}
+        </div>
       </div>
 
       {/* 发送按钮 */}
@@ -169,10 +281,26 @@ export default function InnerWorldPanel({ isMobile = false }) {
           </span>
         ) : (
           <span className="inline-flex items-center justify-center gap-2">
-            <Send size={14} /> 种下此刻，感通时空
+            <Send size={14} />
+            {ephemeralMode
+              ? '开始倾诉（不留本地记录）'
+              : (isUnlinked ? '安放此刻（不关联地点）' : '种下此刻，感通时空')}
           </span>
         )}
       </button>
+
+      {/* 危机关键词温和引导（本地检测，不上报原文） */}
+      <CrisisGuardrail
+        visible={crisisVisible}
+        onDismiss={() => setCrisisVisible(false)}
+      />
+
+      {/* 撤回成功提示 */}
+      {withdrawToast && (
+        <p className="text-xs text-emerald-300/90 text-center font-mono px-2 inline-flex items-center justify-center gap-1.5">
+          <CheckCircle2 size={13} /> {withdrawToast}
+        </p>
+      )}
 
       {/* 错误提示 */}
       {error && (
@@ -202,6 +330,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
           <PlantEffect
             plantData={plantData}
             onClose={() => setShowPlant(false)}
+            onWithdraw={handleWithdrawPlant}
           />
         )}
       </AnimatePresence>
@@ -220,7 +349,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
       <HistoryStats />
 
       {/* 情绪历史时间轴 */}
-      <EmotionHistory />
+      <EmotionHistory onWithdrawPlant={handleWithdrawPlant} />
     </div>
   )
 }
@@ -241,21 +370,35 @@ function HistoryStats() {
   return (
     <div className="glass-inner p-3 rounded-xl text-center">
       <p className="text-xs text-cyan-400/50 font-mono">
-        你在红果园共种下了
+        你在{campus.shortName}共安放了
         <span className="neon-text-cyan text-base mx-2 font-bold">{plants.length}</span>
-        株情绪植物
+        株情绪植物（仅本机可见）
       </p>
     </div>
   )
 }
 
-/** 情绪历史时间轴 — 折叠展开，最多显示最近 10 条 */
-function EmotionHistory() {
+/** 情绪历史时间轴 — 折叠展开，最多显示最近 10 条，支持单条删除与一键清空 */
+function EmotionHistory({ onWithdrawPlant }) {
   const plants = useEmotionStore(s => s.plants)
+  const clearPlants = useEmotionStore(s => s.clearPlants)
   const [open, setOpen] = useState(false)
   const [exportInfo, setExportInfo] = useState(null)
+  const [confirmClear, setConfirmClear] = useState(false)
 
   if (plants.length === 0) return null
+
+  const handleClearAll = () => {
+    if (!confirmClear) {
+      setConfirmClear(true)
+      setTimeout(() => setConfirmClear(false), 4000)
+      return
+    }
+    clearPlants()
+    window.__qf_clearEmotionPillars?.()
+    setConfirmClear(false)
+    setExportInfo(null)
+  }
 
   const recent = [...plants].reverse().slice(0, 10)
 
@@ -336,19 +479,35 @@ function EmotionHistory() {
             className={`transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
           />
         </button>
-        <button
-          onClick={handleExport}
-          disabled={plants.length === 0}
-          className={`inline-flex items-center gap-1.5 text-[10px] px-2 py-1 rounded-md border transition-colors
-            ${plants.length === 0
-              ? 'border-cyan-400/10 text-cyan-400/20 cursor-not-allowed'
-              : 'border-cyan-400/20 text-cyan-300/70 hover:text-cyan-200'
-            }
-          `}
-          title="导出情绪记录 JSON"
-        >
-          <Download size={12} /> 导出
-        </button>
+        <div className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={plants.length === 0}
+            className={`inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-md border transition-colors
+              ${plants.length === 0
+                ? 'border-cyan-400/10 text-cyan-400/20 cursor-not-allowed'
+                : 'border-cyan-400/20 text-cyan-300/70 hover:text-cyan-200'
+              }
+            `}
+            title="导出情绪记录 JSON"
+          >
+            <Download size={12} /> 导出
+          </button>
+          <button
+            type="button"
+            onClick={handleClearAll}
+            className={`inline-flex items-center gap-1 text-[10px] px-2 py-1 rounded-md border transition-colors
+              ${confirmClear
+                ? 'border-red-400/60 bg-red-500/20 text-red-200'
+                : 'border-cyan-400/20 text-cyan-300/60 hover:text-red-300 hover:border-red-400/40'
+              }
+            `}
+            title="清空全部本机情绪记录"
+          >
+            <Trash2 size={12} /> {confirmClear ? '确认清空？' : '清空'}
+          </button>
+        </div>
       </div>
 
       {exportInfo && (
@@ -374,16 +533,29 @@ function EmotionHistory() {
           >
             <div className="px-4 pb-3 flex flex-col gap-2">
               {recent.map((plant, i) => (
-                <div key={plant.id ?? i} className="flex items-start gap-2 border-l-2 border-cyan-400/20 pl-3">
+                <div key={plant.id ?? i} className="flex items-start gap-2 border-l-2 border-cyan-400/20 pl-3 group">
                   <span className="text-base leading-none mt-0.5">{plantEmoji(plant.plantType)}</span>
                   <div className="flex-1 min-w-0">
-                    <p className="text-[10px] text-cyan-400/40 font-mono">{formatTime(plant.timestamp)}</p>
+                    <p className="text-[10px] text-cyan-400/45 font-mono">
+                      {formatTime(plant.timestamp)} · {plant.locationName || (plant.locationMode === 'unlinked' ? '未关联地点' : '已锚定地点')}
+                    </p>
                     {plant.echoText && (
                       <p className="text-xs text-cyan-100/60 leading-relaxed truncate">
                         {plant.echoText.slice(0, 40)}{plant.echoText.length > 40 ? '…' : ''}
                       </p>
                     )}
                   </div>
+                  {plant.id != null && onWithdrawPlant && (
+                    <button
+                      type="button"
+                      onClick={() => onWithdrawPlant(plant)}
+                      className="shrink-0 p-1 rounded text-cyan-400/35 hover:text-red-300 hover:bg-red-500/10 transition-colors"
+                      title="删除这条记录"
+                      aria-label="删除这条记录"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

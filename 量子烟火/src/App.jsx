@@ -16,7 +16,7 @@ import { useIsMobile } from './hooks/useMediaQuery'
 import { useAppBoot } from './hooks/useAppBoot'
 import SplashScreen from './components/SplashScreen'
 import SiteMusicPlayer from './components/Music/SiteMusicPlayer'
-import { campus } from './config/campus'
+import { campus, CAMPUS_ID, switchScene } from './config/campus'
 import WeatherHud, { WeatherAtmosphere } from './components/Weather/WeatherHud'
 import { useWeatherStore } from './store/weatherStore'
 
@@ -117,6 +117,18 @@ export default function App() {
             <span className="mobile-top-bar__title text-theme-primary">
               量子烟火
             </span>
+            <button
+              type="button"
+              onClick={() => switchScene(CAMPUS_ID === 'community' ? 'bjtu' : 'community')}
+              className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                isInner
+                  ? 'border-cyan-400/25 text-cyan-300/80 bg-cyan-400/10'
+                  : 'border-orange-400/25 text-orange-300/80 bg-orange-400/10'
+              }`}
+              title="切换校园 / 社区示范场景"
+            >
+              {CAMPUS_ID === 'community' ? '切校园' : '社区版'}
+            </button>
           </div>
           <button
             onClick={() => setPanelOpen(!isPanelOpen)}
@@ -143,8 +155,32 @@ export default function App() {
                   <p className="text-sm font-bold font-display" style={{ color: isInner ? '#0ff0fc' : '#ff6b35' }}>
                     量子烟火
                   </p>
-                  <p className="text-[10px] font-mono opacity-40">{campus.name}</p>
+                  <p className="text-[10px] font-mono opacity-45">{campus.name}</p>
                 </div>
+              </div>
+              <div className="flex items-center gap-1 pt-0.5">
+                {[
+                  { id: 'bjtu', label: '校园 · 北交大' },
+                  { id: 'community', label: '社区示范版' },
+                ].map(item => {
+                  const active = CAMPUS_ID === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => switchScene(item.id)}
+                      className={`px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ${
+                        active
+                          ? (isInner
+                              ? 'border-cyan-400/50 bg-cyan-400/15 text-cyan-200'
+                              : 'border-orange-400/50 bg-orange-400/15 text-orange-200')
+                          : 'border-white/10 text-white/45 hover:text-white/80 hover:border-white/25'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  )
+                })}
               </div>
               <WeatherHud isInner={isInner} />
             </div>
