@@ -21,7 +21,7 @@ import WeatherHud, { WeatherAtmosphere } from './components/Weather/WeatherHud'
 import { useWeatherStore } from './store/weatherStore'
 
 export default function App() {
-  const { world, isPanelOpen, setPanelOpen, userId, setUserId, mapInstance, selectedLandmark } = useWorldStore()
+  const { world, isPanelOpen, setPanelOpen, userId, setUserId, mapInstance, selectedLandmark, nightWatch } = useWorldStore()
   const loadPlantsToHeatmap = useEmotionStore(s => s.loadPlantsToHeatmap)
   const isMobile = useIsMobile()
   const { complete: bootComplete, progress, phase } = useAppBoot()
@@ -90,9 +90,19 @@ export default function App() {
       data-weather={isMobile ? 'clear' : weatherTheme}
       data-weather-forced={isMobile ? 'false' : (weatherBoost ? 'true' : 'false')}
       data-weather-effects={isMobile ? 'false' : (effectsEnabled ? 'true' : 'false')}
+      data-night-watch={nightWatch ? 'true' : 'false'}
       aria-hidden={!bootComplete}
     >
       <MapCanvas />
+      {nightWatch && isInner && (
+        <div
+          className="absolute inset-0 pointer-events-none z-20 transition-opacity duration-700"
+          style={{
+            background: 'radial-gradient(ellipse at 50% 25%, rgba(49,46,129,0.22) 0%, rgba(3,7,18,0.42) 100%)',
+          }}
+          aria-hidden="true"
+        />
+      )}
 
       {/* 地图地标信息卡：置于 App 层，避免被底部 CTA 遮挡 */}
       <div className="landmark-overlays" aria-live="polite">

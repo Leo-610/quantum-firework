@@ -9,6 +9,8 @@ import { useFoodStore } from '../../store/foodStore'
 import RadarChart from './RadarChart'
 import StyleRewriter from './StyleRewriter'
 import OuterFoodDisclaimer, { FoodResultNotice } from './OuterFoodDisclaimer'
+import QuantumEmberCard from './QuantumEmberCard'
+import ShareCardGenerator from './ShareCardGenerator'
 import Sigil from '../Sigil'
 
 const CANTEENS = CAMPUS_CANTEENS.map(c => ({ ...c, Icon: Building2 }))
@@ -105,6 +107,9 @@ export default function OuterWorldPanel({ isMobile = false }) {
       </div>
 
       <OuterFoodDisclaimer />
+
+      {/* 量子纠缠 · 烟火余烬（承接里世界情绪着陆） */}
+      <QuantumEmberCard onPickPlace={setSelectedCanteen} />
 
       {/* 食堂/烟火点选择 */}
       <div>
@@ -231,6 +236,15 @@ export default function OuterWorldPanel({ isMobile = false }) {
                 isMobile={isMobile}
               />
             )}
+
+            {/* 一键生成文豪战力海报 */}
+            <ShareCardGenerator
+              canteenName={CANTEENS.find(c => c.id === selectedCanteen)?.name || ''}
+              dishName={dishName || '今日特供'}
+              styleLabel={STYLE_LABELS[result.style_id || style] || STYLE_LABELS[style]}
+              rewrittenText={result.rewritten_text}
+              radarData={result.radar_data}
+            />
           </motion.div>
         )}
       </AnimatePresence>

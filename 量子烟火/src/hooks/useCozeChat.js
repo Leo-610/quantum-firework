@@ -7,7 +7,7 @@ export function useCozeChat() {
   const abortRef = useRef(false)
   const { setProcessing, appendResponse, clearResponse } = useEmotionStore()
 
-  const sendMessage = async ({ botType = 'inner', userInput, location, userId }) => {
+  const sendMessage = async ({ botType = 'inner', userInput, location, userId, resonance }) => {
     abortRef.current = false
     clearResponse()
     setProcessing(true)
@@ -17,6 +17,7 @@ export function useCozeChat() {
         userInput,
         location,
         userId,
+        resonance,
         onChunk: (chunk) => {
           if (!abortRef.current) appendResponse(chunk)
         },

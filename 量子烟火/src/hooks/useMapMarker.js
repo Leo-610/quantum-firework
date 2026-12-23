@@ -4,6 +4,7 @@ import {
   initAMap,
   addLandmarkMarkers,
   addEmotionPillar,
+  addEmberMarkers,
   addHeatmapLayer,
   flyTo,
   enableCoordPicker,
@@ -23,12 +24,14 @@ export function useMap(containerId) {
   const markersRef = useRef([])
   const heatmapRef = useRef(null)
   const pillarsRef = useRef(new Map())
+  const embersRef = useRef([])
   const coordPickerOffRef = useRef(null)
 
   const setMapInstance = useWorldStore(s => s.setMapInstance)
   const setSelectedLandmark = useWorldStore(s => s.setSelectedLandmark)
   const world = useWorldStore(s => s.world)
   const heatmapData = useEmotionStore(s => s.heatmapData)
+  const plants = useEmotionStore(s => s.plants)
   const weatherTheme = useWeatherStore(s => s.theme)
   const isMobile = useIsMobile()
 
@@ -87,6 +90,20 @@ export function useMap(containerId) {
     if (!mapRef.current || !buildingsRef.current) return
     buildingsRef.current = setWorldStyle(mapRef.current, buildingsRef.current, world)
   }, [world])
+
+  // 量子纠缠：切入表世界时，在里世界曾种下植物的坐标点亮「烟火余烬」
+  useEffect(() => {
+    if (!mapRef.current) return
+    if (embersRef.current.length > 0) {
+      mapRef.current.remove(embersRef.current)
+      embersRef.current = []
+    }
+    if (world === 'outer' && plants.length > 0) {
+      embersRef.current = addEmberMarkers(mapRef.current, plants, (plant) => {
+        flyTo(mapRef.current, { lng: plant.lng, lat: plant.lat, zoom: 18.2, pitch: 58 })
+      })
+    }
+  }, [world, plants])
 
   // 实况天气 → 地图 pitch 微调（移动端跳过）
   useEffect(() => {

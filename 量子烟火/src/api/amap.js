@@ -268,6 +268,65 @@ export function addEmotionPillar(map, { lng, lat, color = '#0ff0fc' }) {
   return elements
 }
 
+/** 表世界「量子纠缠 · 烟火余烬」标记（映射里世界种下的情绪坐标） */
+export function addEmberMarkers(map, plants = [], onEmberClick) {
+  const elements = []
+  const valid = plants
+    .filter(p => typeof p.lng === 'number' && typeof p.lat === 'number' && Number.isFinite(p.lng) && Number.isFinite(p.lat))
+    .slice(-12)
+
+  for (const p of valid) {
+    const outerRing = new AMap.CircleMarker({
+      center: [p.lng, p.lat],
+      radius: 26,
+      strokeColor: '#f5a623',
+      strokeWeight: 1.2,
+      strokeOpacity: 0.55,
+      fillColor: '#ff6b35',
+      fillOpacity: 0.08,
+      zIndex: 28,
+      cursor: 'pointer',
+    })
+    const core = new AMap.CircleMarker({
+      center: [p.lng, p.lat],
+      radius: 6,
+      strokeColor: '#ffe4b5',
+      strokeWeight: 1.5,
+      strokeOpacity: 0.95,
+      fillColor: '#ff8c42',
+      fillOpacity: 0.92,
+      zIndex: 29,
+      cursor: 'pointer',
+    })
+    const label = new AMap.Text({
+      text: `✦ 烟火余烬 · ${p.locationName || '曾在此倾诉'}`,
+      position: [p.lng, p.lat],
+      offset: new AMap.Pixel(0, -18),
+      style: {
+        'background-color': 'rgba(24, 10, 2, 0.78)',
+        'border': '1px solid rgba(245, 166, 35, 0.45)',
+        'border-radius': '999px',
+        'padding': '2px 8px',
+        'color': '#ffd28a',
+        'font-size': '10px',
+        'font-family': 'JetBrains Mono, monospace',
+        'white-space': 'nowrap',
+      },
+      zIndex: 30,
+    })
+
+    const handleClick = () => onEmberClick?.(p)
+    outerRing.on('click', handleClick)
+    core.on('click', handleClick)
+    label.on('click', handleClick)
+
+    map.add([outerRing, core, label])
+    elements.push(outerRing, core, label)
+  }
+
+  return elements
+}
+
 /** 添加情绪热力图图层 */
 export function addHeatmapLayer(map, data) {
   const heatmap = new AMap.HeatMap(map, {

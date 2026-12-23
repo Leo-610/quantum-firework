@@ -1,17 +1,21 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download, EyeOff, ShieldCheck, Trash2, CheckCircle2, Trees, Coffee, TrainFront, Store } from 'lucide-react'
+import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download, EyeOff, ShieldCheck, Trash2, CheckCircle2, Trees, Coffee, TrainFront, Store, Mic, MicOff, Moon, Sparkles } from 'lucide-react'
 import { useEmotionStore } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
+import { useWeatherStore } from '../../store/weatherStore'
 import { useCozeChat } from '../../hooks/useCozeChat'
+import { useVoiceInput } from '../../hooks/useVoiceInput'
 import { runEmotionWorkflow } from '../../api/coze'
 import { campus, CAMPUS_INNER_LOCATIONS, getLiveCoords } from '../../config/campus'
 import { INNER_PRIVACY_NOTICE } from '../../constants/disclaimers'
+import { buildRealityResonance } from '../../utils/realityResonance'
 import Sigil from '../Sigil'
 import EchoCard from './EchoCard'
 import PlantEffect from './PlantEffect'
 import PsychDisclaimer from './PsychDisclaimer'
 import CrisisGuardrail, { detectCrisisSignal } from './CrisisGuardrail'
+import PlantCodex from './PlantCodex'
 
 const UNLINKED_LOC_ID = 'unlinked'
 
@@ -60,11 +64,29 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [crisisVisible, setCrisisVisible] = useState(false)
 
   const { aiResponse, isProcessing, latestEcho } = useEmotionStore()
-  const { userId } = useWorldStore()
+  const { userId, nightWatch, toggleNightWatch } = useWorldStore()
+  const weatherTheme = useWeatherStore(s => s.theme)
+  const weatherLive = useWeatherStore(s => s.live)
   const { sendMessage } = useCozeChat()
   const addPlant = useEmotionStore(s => s.addPlant)
   const removePlant = useEmotionStore(s => s.removePlant)
   const setLatestEcho = useEmotionStore(s => s.setLatestEcho)
+
+  const resonance = useMemo(
+    () => buildRealityResonance({ weatherTheme, live: weatherLive, nightWatch }),
+    [weatherTheme, weatherLive, nightWatch]
+  )
+
+  const { supported: voiceSupported, listening, voiceError, toggle: toggleVoice } = useVoiceInput({
+    onTranscript: (text) => {
+      setInput(prev => {
+        const next = prev ? `${prev}${text}` : text
+        if (detectCrisisSignal(next)) setCrisisVisible(true)
+        return next
+      })
+      setError(null)
+    },
+  })
 
   const isUnlinked = selectedLoc === UNLINKED_LOC_ID
   const currentLocName = LOCATIONS.find(l => l.id === selectedLoc)?.name || campus.shortName
@@ -98,11 +120,12 @@ export default function InnerWorldPanel({ isMobile = false }) {
       ? { name: '未关联地点', unlinked: true }
       : { ...loc, name: currentLocName }
 
-    // 1. 流式 AI 回应
+    // 1. 流式 AI 回应（注入天气 × 深夜守夜现实共振上下文）
     sendMessage({
       userInput: input,
       location: locationPayload,
       userId: userId || 'anonymous',
+      resonance,
     })
 
     // 2. 情绪工作流（若开启「仅倾诉不留记录」，仅展示 AI 回应，不落盘不种图）
@@ -165,6 +188,39 @@ export default function InnerWorldPanel({ isMobile = false }) {
         </div>
       </div>
 
+      {/* 天气 × AI 现实共振 & 深夜守夜模式条 */}
+      <div className={`rounded-xl px-3 py-2.5 border transition-colors ${
+        nightWatch
+          ? 'border-indigo-400/35 bg-indigo-950/45'
+          : 'border-cyan-400/20 bg-cyan-950/25'
+      }`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-200/90">
+            <Sparkles size={12} className={nightWatch ? 'text-indigo-300' : 'text-cyan-300'} />
+            <span>{resonance.emoji} {resonance.badge}</span>
+            {resonance.weatherLabel && (
+              <span className="text-cyan-300/60">· {campus.weatherLabel} {resonance.weatherLabel}</span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={toggleNightWatch}
+            className={`inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border transition-colors ${
+              nightWatch
+                ? 'border-indigo-300/60 bg-indigo-400/20 text-indigo-100'
+                : 'border-cyan-400/25 text-cyan-300/65 hover:text-cyan-100 hover:border-cyan-400/45'
+            }`}
+            title="深夜守夜模式（23:00–03:00 自动开启，也可手动体验）"
+          >
+            <Moon size={10} />
+            {nightWatch ? '守夜模式中' : '深夜守夜'}
+          </button>
+        </div>
+        <p className="text-[11px] text-cyan-100/70 leading-relaxed mt-1">
+          {resonance.whisper}
+        </p>
+      </div>
+
       <PsychDisclaimer />
 
       {/* 位置选择（支持不关联地点） */}
@@ -207,20 +263,40 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
       {/* 输入区 */}
       <div>
-        <div className="flex items-center justify-between mb-2 gap-2">
+        <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
           <p className="text-xs text-cyan-400/60 font-mono inline-flex items-center gap-1">
             <MessageCircle size={12} /> 今天的你，怎么了
           </p>
-          <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={ephemeralMode}
-              onChange={e => setEphemeralMode(e.target.checked)}
-              className="accent-cyan-400 rounded cursor-pointer"
-            />
-            <span>仅倾诉不留记录</span>
-          </label>
+          <div className="inline-flex items-center gap-2.5">
+            {voiceSupported && (
+              <button
+                type="button"
+                onClick={toggleVoice}
+                className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
+                  listening
+                    ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 animate-pulse'
+                    : 'border-cyan-400/25 bg-cyan-400/08 text-cyan-200/80 hover:border-cyan-400/50'
+                }`}
+                title="点击语音转文字倾诉"
+              >
+                {listening ? <MicOff size={11} /> : <Mic size={11} />}
+                {listening ? '聆听中…' : '语音倾诉'}
+              </button>
+            )}
+            <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={ephemeralMode}
+                onChange={e => setEphemeralMode(e.target.checked)}
+                className="accent-cyan-400 rounded cursor-pointer"
+              />
+              <span>仅倾诉不留记录</span>
+            </label>
+          </div>
         </div>
+        {voiceError && (
+          <p className="text-[11px] text-amber-300/85 font-mono mb-1.5">{voiceError}</p>
+        )}
         <textarea
           value={input}
           onChange={e => {
@@ -350,6 +426,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
       {/* 历史植物数量 */}
       <HistoryStats />
+
+      {/* 情绪植物图鉴 */}
+      <PlantCodex />
 
       {/* 情绪历史时间轴 */}
       <EmotionHistory onWithdrawPlant={handleWithdrawPlant} />

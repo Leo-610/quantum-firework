@@ -259,12 +259,19 @@ export async function runFoodWorkflow({ userText, originalReview, dishName, targ
 // ═══════════════════════════════════════════════════════════════════
 // Inner Bot 流式对话（SSE，失败降级 Mock 流式）
 // ═══════════════════════════════════════════════════════════════════
-export async function innerWorldStream({ userInput, location, userId, onChunk, onDone }) {
+export async function innerWorldStream({ userInput, location, userId, resonance, onChunk, onDone }) {
+  const enrichedLocation = resonance?.meta
+    ? { ...(location || {}), reality: resonance.meta }
+    : (location || {})
+  const enrichedInput = resonance?.aiPrefix
+    ? `${resonance.aiPrefix}\n${userInput}`
+    : userInput
+
   try {
     const response = await apiPost('/inner/stream', {
-      user_input: userInput,
-      message: userInput,
-      location: location || {},
+      user_input: enrichedInput,
+      message: enrichedInput,
+      location: enrichedLocation,
       user_id: userId || 'anonymous',
     })
 
@@ -287,7 +294,8 @@ export async function innerWorldStream({ userInput, location, userId, onChunk, o
   } catch (e) {
     console.warn('[Inner Bot] 降级 Mock 流式:', e.message)
     const result = await runEmotionWorkflow({ userText: userInput, location })
-    const fallback = result.echo_text || '愿这株植物陪伴你度过这段时光...'
+    const weatherOpening = resonance?.whisper ? `${resonance.whisper}\n\n` : ''
+    const fallback = `${weatherOpening}${result.echo_text || '愿这株植物陪伴你度过这段时光...'}`
     await simulateStream(fallback, onChunk)
     onDone?.()
     return fallback

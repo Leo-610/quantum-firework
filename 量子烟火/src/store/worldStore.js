@@ -1,12 +1,16 @@
 import { create } from 'zustand'
+import { isLateNightNow } from '../utils/realityResonance'
 
-/** 全局世界状态：里世界 / 表世界 + 选中地标 + 地图实例 */
+/** 全局世界状态：里世界 / 表世界 + 选中地标 + 地图实例 + 深夜守夜模式 */
 export const useWorldStore = create((set, get) => ({
   // 当前世界：'inner' | 'outer'
   world: 'inner',
 
   // 是否正在切换（动画锁）
   isSwitching: false,
+
+  // 深夜守夜模式（23:00-03:00 自动开启，也支持手动切换体验）
+  nightWatch: isLateNightNow(),
 
   // 选中的地标
   selectedLandmark: null,
@@ -41,6 +45,9 @@ export const useWorldStore = create((set, get) => ({
   setMapInstance: (map) => set({ mapInstance: map }),
 
   setPanelOpen: (open) => set({ isPanelOpen: open }),
+
+  setNightWatch: (v) => set({ nightWatch: Boolean(v) }),
+  toggleNightWatch: () => set(s => ({ nightWatch: !s.nightWatch })),
 
   setUserId: (id) => {
     localStorage.setItem('qf_user_id', id)
