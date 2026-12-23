@@ -4,6 +4,7 @@ import {
   handleOptions,
   proxyJson,
 } from './_lib/coze-proxy.js'
+import { shouldUseGemini, runFoodWithGemini } from './_lib/llm-engine.js'
 
 export default async function handler(req, res) {
   Object.entries(corsHeaders()).forEach(([k, v]) => res.setHeader(k, v))
@@ -15,6 +16,10 @@ export default async function handler(req, res) {
 
   try {
     const body = req.body || {}
+    if (shouldUseGemini()) {
+      const data = await runFoodWithGemini(body)
+      return res.status(200).json(data)
+    }
     const data = await proxyJson(
       { ...CONFIG.food, label: 'FoodWF' },
       body,

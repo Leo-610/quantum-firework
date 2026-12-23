@@ -4,6 +4,7 @@ import {
   handleOptions,
   proxyJson,
 } from './_lib/coze-proxy.js'
+import { shouldUseGemini, runEmotionWithGemini } from './_lib/llm-engine.js'
 
 export default async function handler(req, res) {
   Object.entries(corsHeaders()).forEach(([k, v]) => res.setHeader(k, v))
@@ -14,6 +15,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (shouldUseGemini()) {
+      const data = await runEmotionWithGemini(req.body || {})
+      return res.status(200).json(data)
+    }
     const data = await proxyJson(
       { ...CONFIG.emotion, label: 'EmotionWF' },
       req.body || {},

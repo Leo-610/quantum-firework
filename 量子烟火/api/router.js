@@ -5,6 +5,7 @@ import {
   proxyJson,
   buildBotBody,
 } from './_lib/coze-proxy.js'
+import { shouldUseGemini, runRouterWithGemini } from './_lib/llm-engine.js'
 
 export default async function handler(req, res) {
   Object.entries(corsHeaders()).forEach(([k, v]) => res.setHeader(k, v))
@@ -15,6 +16,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (shouldUseGemini()) {
+      const data = await runRouterWithGemini(req.body || {})
+      return res.status(200).json(data)
+    }
     const data = await proxyJson(
       { ...CONFIG.router, label: 'Router' },
       req.body || {},

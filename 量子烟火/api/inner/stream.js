@@ -5,6 +5,7 @@ import {
   proxyStream,
   buildBotBody,
 } from '../_lib/coze-proxy.js'
+import { shouldUseGemini, streamInnerWithGemini } from '../_lib/llm-engine.js'
 
 export default async function handler(req, res) {
   Object.entries(corsHeaders()).forEach(([k, v]) => res.setHeader(k, v))
@@ -15,6 +16,10 @@ export default async function handler(req, res) {
   }
 
   try {
+    if (shouldUseGemini()) {
+      await streamInnerWithGemini(req.body || {}, res)
+      return
+    }
     await proxyStream(
       { ...CONFIG.inner, label: 'Inner' },
       req.body || {},
