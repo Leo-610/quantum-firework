@@ -268,14 +268,21 @@ export function addEmotionPillar(map, { lng, lat, color = '#0ff0fc' }) {
   return elements
 }
 
-/** 表世界「量子纠缠 · 烟火余烬」标记（映射里世界种下的情绪坐标） */
+/** 表世界「量子纠缠 · 烟火余烬」标记（映射里世界种下的情绪坐标，按位置去重并避开地标文字） */
 export function addEmberMarkers(map, plants = [], onEmberClick) {
   const elements = []
   const valid = plants
     .filter(p => typeof p.lng === 'number' && typeof p.lat === 'number' && Number.isFinite(p.lng) && Number.isFinite(p.lat))
-    .slice(-12)
 
+  // 按坐标去重聚合，避免同一地标叠放多个标签
+  const grouped = new Map()
   for (const p of valid) {
+    const key = `${p.lng.toFixed(5)},${p.lat.toFixed(5)}`
+    const prev = grouped.get(key)
+    grouped.set(key, { plant: p, count: (prev?.count || 0) + 1 })
+  }
+
+  for (const { plant: p, count } of Array.from(grouped.values()).slice(-12)) {
     const outerRing = new AMap.CircleMarker({
       center: [p.lng, p.lat],
       radius: 26,
@@ -299,11 +306,12 @@ export function addEmberMarkers(map, plants = [], onEmberClick) {
       cursor: 'pointer',
     })
     const label = new AMap.Text({
-      text: `✦ 烟火余烬 · ${p.locationName || '曾在此倾诉'}`,
+      text: count > 1 ? `✦ 烟火余烬 ×${count}` : '✦ 烟火余烬 · 曾在此倾诉',
       position: [p.lng, p.lat],
-      offset: new AMap.Pixel(0, -18),
+      anchor: 'top-center',
+      offset: new AMap.Pixel(0, 26),
       style: {
-        'background-color': 'rgba(24, 10, 2, 0.78)',
+        'background-color': 'rgba(24, 10, 2, 0.84)',
         'border': '1px solid rgba(245, 166, 35, 0.45)',
         'border-radius': '999px',
         'padding': '2px 8px',
@@ -312,7 +320,7 @@ export function addEmberMarkers(map, plants = [], onEmberClick) {
         'font-family': 'JetBrains Mono, monospace',
         'white-space': 'nowrap',
       },
-      zIndex: 30,
+      zIndex: 120,
     })
 
     const handleClick = () => onEmberClick?.(p)
