@@ -5,9 +5,10 @@
 ## 架构
 
 ```
-浏览器 → Vercel CDN (dist 静态资源)
+浏览器 → Vercel CDN (dist 静态资源 · 拆包懒加载)
        → /api/* → Vercel Serverless Functions (api/*.js)
-                 → Coze *.coze.site
+                  ├── 优先：Gemini 直连引擎 (api/_lib/llm-engine.js)
+                  └── 回退：Coze 代理 (*.coze.site · api/_lib/coze-proxy.js)
 ```
 
 本地开发不变：仍用 `量子烟火-server` + Vite 代理。  
@@ -74,25 +75,28 @@ vercel --prod
 
 | 变量 | 必填 | 说明 |
 |------|------|------|
-| COZE_EMOTION_TOKEN | ✅ | 情绪工作流 |
-| COZE_FOOD_TOKEN | ✅ | 美食工作流 |
-| COZE_ROUTER_TOKEN | ✅ | Router Bot |
-| COZE_INNER_TOKEN | ✅ | Inner Bot 流式 |
-| COZE_OUTER_TOKEN | ✅ | Outer Bot |
+| GEMINI_API_KEY / LLM_API_KEY | 推荐 | 配置后自动启用自建 Gemini 后端直连（流式 SSE + 结构化 JSON）；留空则回退 Coze |
+| GEMINI_MODEL | 可选 | 默认 `gemini-3.5-flash-lite`（内置 503/429 自动备选降级） |
+| AI_PROVIDER | 可选 | `auto`（默认，有 Key 走 Gemini 否则走 Coze）\| `gemini` \| `coze` |
+| COZE_EMOTION_TOKEN | Coze 模式必填 | 情绪工作流 |
+| COZE_FOOD_TOKEN | Coze 模式必填 | 美食工作流 |
+| COZE_ROUTER_TOKEN | Coze 模式必填 | Router Bot |
+| COZE_INNER_TOKEN | Coze 模式必填 | Inner Bot 流式 |
+| COZE_OUTER_TOKEN | Coze 模式必填 | Outer Bot |
 | VITE_AMAP_KEY | ✅ | 高德地图 |
 | VITE_AMAP_SECURITY_CODE | ✅ | 高德安全密钥 |
-| VITE_CAMPUS | PKU 项目必填 | `pku` 启用北大燕园；北交大项目不设或 `bjtu` |
+| VITE_CAMPUS | PKU 项目必填 | `pku` 启用北大燕园；北交大项目不设或 `bjtu`；运行期亦支持 `?scene=community` |
 
 Token 可从 `../量子烟火-server/.env` 复制。
 
 ## 部署后验证
 
 ```bash
-# 健康检查
-curl https://你的域名.vercel.app/api/health
+# 健康检查（返回中的 provider 字段指示当前为 "gemini" 或 "coze"）
+curl https://bjtu.app/api/health
 
 # 情绪工作流
-curl -X POST https://你的域名.vercel.app/api/emotion \
+curl -X POST https://bjtu.app/api/emotion \
   -H "Content-Type: application/json" \
   -d '{"user_text":"今天好焦虑","location":{"name":"思源楼"}}'
 ```

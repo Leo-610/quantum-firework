@@ -1,10 +1,11 @@
 # 量子烟火 (Quantum Fireworks)
 
-北交大双模态校园情感智能体 — **里世界**情绪倾诉 × **表世界**食堂烟火，Coze 多 Agent + 高德 3D 地图。
+双模态空间情感与烟火智能体 — **里世界**情绪倾诉 × **表世界**日常烟火，支持**校园（北交大/北大）↔ 社区示范版（北下关·明光村）**一键切换，内置 **Gemini 自建直连 + Coze 回退**双引擎后端与高德 3D 地图。
 
 | | |
 |---|---|
-| **在线体验** | https://bjtu.app |
+| **在线体验（校园版）** | https://bjtu.app |
+| **社区示范版直达** | https://bjtu.app/?scene=community |
 | **GitHub** | https://github.com/Leo-610/quantum-firework |
 | **竞赛** | 首届「火山杯」AI 应用创新大赛 · 北京交通大学 |
 
@@ -89,4 +90,5 @@ bash scripts/push-to-github.sh
 ## 安全说明
 
 - `.env` 已在 `.gitignore` 中排除，密钥仅存放在本地与 Vercel Dashboard
-- Coze Token、高德 Key 请通过 Vercel Environment Variables 配置
+- `GEMINI_API_KEY`（或 `LLM_API_KEY`）、Coze Token、高德 Key 请全部通过 Vercel Environment Variables 配置
+- 默认双引擎模式：配置 `GEMINI_API_KEY` 时自动走自建 Gemini 后端直连；未配置时自动回退 Coze 代理，可通过 `GET /api/health` 查看当前生效的 `provider`
