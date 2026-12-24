@@ -1,12 +1,37 @@
 import { create } from 'zustand'
+import { SCENE_ID } from '../config/campus'
+import { isDemoMode, buildDemoPlants } from '../utils/demoMode'
+
+const LEGACY_KEY = 'qf_plants'
+const STORAGE_KEY = `qf_plants_${SCENE_ID}`
+const DEMO_ACTIVE = isDemoMode()
 
 function safeLoadPlants() {
+  if (DEMO_ACTIVE) {
+    return buildDemoPlants()
+  }
   try {
-    return JSON.parse(localStorage.getItem('qf_plants') || '[]')
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) return JSON.parse(raw)
+    // 平滑迁移旧版未分场景的数据到北交大默认场景
+    if (SCENE_ID === 'bjtu') {
+      const legacy = localStorage.getItem(LEGACY_KEY)
+      if (legacy) {
+        const parsed = JSON.parse(legacy)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
+        return parsed
+      }
+    }
+    return []
   } catch {
-    localStorage.removeItem('qf_plants')
+    localStorage.removeItem(STORAGE_KEY)
     return []
   }
+}
+
+function persistPlants(plants) {
+  if (DEMO_ACTIVE) return
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(plants))
 }
 
 function toHeatmapPoints(plants) {
@@ -15,10 +40,13 @@ function toHeatmapPoints(plants) {
     .map(p => ({ lng: p.lng, lat: p.lat, count: 1 }))
 }
 
-/** 情绪状态：植物、打卡记录、热力图数据 */
+/** 情绪状态：植物、打卡记录、热力图数据（按场景隔离存储） */
 export const useEmotionStore = create((set, get) => ({
   // 已种下的情绪植物列表 [{id, lat, lng, locationId, locationName, locationMode, plantType, color, glow, echoText, timestamp}]
   plants: safeLoadPlants(),
+
+  // 是否处于 ?demo=1 演示模式
+  isDemo: DEMO_ACTIVE,
 
   // 当前正在处理的情绪（加载状态）
   isProcessing: false,
@@ -50,19 +78,21 @@ export const useEmotionStore = create((set, get) => ({
       timestamp: plant.timestamp ?? new Date().toISOString(),
     }
     const plants = [...get().plants, record]
-    localStorage.setItem('qf_plants', JSON.stringify(plants))
+    persistPlants(plants)
     set({ plants, heatmapData: toHeatmapPoints(plants) })
     return record
   },
 
   removePlant: (id) => {
     const plants = get().plants.filter(p => p.id !== id)
-    localStorage.setItem('qf_plants', JSON.stringify(plants))
+    persistPlants(plants)
     set({ plants, heatmapData: toHeatmapPoints(plants) })
   },
 
   clearPlants: () => {
-    localStorage.removeItem('qf_plants')
+    if (!DEMO_ACTIVE) {
+      localStorage.removeItem(STORAGE_KEY)
+    }
     set({ plants: [], heatmapData: [], latestEcho: null })
   },
 

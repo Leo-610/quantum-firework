@@ -1,7 +1,13 @@
 import React from 'react'
-import { Shield, PenTool, Moon, Sparkles, Crown, BookOpen, FileText, Flower2, Music, Star } from 'lucide-react'
+import { Shield, PenTool, Moon, Sparkles, Crown, BookOpen, FileText, Flower2, Music, Star, Heart, Coffee } from 'lucide-react'
+import { campus } from '../../config/campus'
 
-const STYLES = [
+const COMMUNITY_STYLES = [
+  { id: 'neighbor', label: '邻里种草', Icon: Heart,  desc: '街坊实在分享，关注分量与实惠' },
+  { id: 'hutong',   label: '胡同大爷', Icon: Coffee, desc: '地道京味夸夸，热心肠烟火气' },
+]
+
+const BASE_STYLES = [
   { id: 'hupu',     label: '虎扑体',   Icon: Shield,    desc: '老哥神评，直爽幽默' },
   { id: 'luxun',    label: '鲁迅体',   Icon: PenTool,   desc: '沉郁顿挫，入木三分' },
   { id: 'bingxin',  label: '冰心体',   Icon: Moon,      desc: '温婉细腻，意境悠远' },
@@ -15,6 +21,10 @@ const STYLES = [
   { id: 'luban',    label: '鲁班手札',   Icon: FileText,  desc: '工程笔记，工艺评估' },
   { id: 'manual',   label: '说明书体',   Icon: FileText,  desc: '产品规格，严谨刻板' },
 ]
+
+const STYLES = campus.sceneType === 'community'
+  ? [...COMMUNITY_STYLES, ...BASE_STYLES]
+  : BASE_STYLES
 
 function StyleChip({ s, selected, isMobile, onSelect }) {
   const active = selected === s.id

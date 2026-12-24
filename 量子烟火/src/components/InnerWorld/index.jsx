@@ -62,6 +62,8 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [error, setError] = useState(null)
   const [withdrawToast, setWithdrawToast] = useState(null)
   const [crisisVisible, setCrisisVisible] = useState(false)
+  const [chatHistory, setChatHistory] = useState([])
+  const [followUpInput, setFollowUpInput] = useState('')
 
   const { aiResponse, isProcessing, latestEcho } = useEmotionStore()
   const { userId, nightWatch, toggleNightWatch, preferredInnerLocationId, clearPreferredTargets } = useWorldStore()
@@ -113,10 +115,11 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
   const handleSubmit = async () => {
     if (!input.trim() || isProcessing) return
+    const currentText = input.trim()
     setError(null)
     setWithdrawToast(null)
 
-    if (detectCrisisSignal(input)) {
+    if (detectCrisisSignal(currentText)) {
       setCrisisVisible(true)
     }
 
@@ -127,21 +130,36 @@ export default function InnerWorldPanel({ isMobile = false }) {
       ? { name: '未关联地点', unlinked: true }
       : { ...loc, name: currentLocName }
 
-    // 1. 流式 AI 回应（注入天气 × 深夜守夜现实共振上下文）
-    sendMessage({
-      userInput: input,
+    setInput('')
+    setFollowUpInput('')
+
+    // 1. 流式 AI 回应（开启新一轮轻续聊上下文）
+    const replyPromise = sendMessage({
+      userInput: currentText,
       location: locationPayload,
       userId: userId || 'anonymous',
       resonance,
+      history: [],
+    }).then((replyText) => {
+      if (replyText) {
+        setChatHistory([
+          { role: 'user', text: currentText },
+          { role: 'assistant', text: replyText },
+        ])
+      }
     })
 
     // 2. 情绪工作流（若开启「仅倾诉不留记录」，仅展示 AI 回应，不落盘不种图）
     if (!ephemeralMode) {
       try {
         const result = await runEmotionWorkflow({
-          userText: input,
+          userText: currentText,
           location: locationPayload,
         })
+
+        if (result.suggest_support) {
+          setCrisisVisible(true)
+        }
 
         const savedPlant = addPlant({
           lng: isUnlinked ? null : loc.lng,
@@ -179,7 +197,40 @@ export default function InnerWorldPanel({ isMobile = false }) {
       setLatestEcho(null)
     }
 
-    setInput('')
+    await replyPromise
+  }
+
+  /** 轻量 3 轮续聊：在当前对话基础上继续说一句，不重复种植物 */
+  const handleFollowUp = async () => {
+    const text = followUpInput.trim()
+    if (!text || isProcessing) return
+    if (detectCrisisSignal(text)) {
+      setCrisisVisible(true)
+    }
+    setFollowUpInput('')
+    setError(null)
+
+    const loc = isUnlinked ? null : getLiveCoords(selectedLoc)
+    const locationPayload = isUnlinked || !loc
+      ? { name: '未关联地点', unlinked: true }
+      : { ...loc, name: currentLocName }
+
+    const prevHistory = chatHistory.slice(-6)
+    const replyText = await sendMessage({
+      userInput: text,
+      location: locationPayload,
+      userId: userId || 'anonymous',
+      resonance,
+      history: prevHistory,
+    })
+
+    if (replyText) {
+      setChatHistory(prev => [
+        ...prev.slice(-4),
+        { role: 'user', text },
+        { role: 'assistant', text: replyText },
+      ])
+    }
   }
 
   return (
@@ -406,6 +457,28 @@ export default function InnerWorldPanel({ isMobile = false }) {
               {aiResponse}
               {isProcessing && <span className="inline-block w-1.5 h-4 bg-cyan-400 ml-0.5 animate-pulse align-middle" />}
             </p>
+
+            {/* 最多 3 轮轻量续聊（不重复种植物） */}
+            {!isProcessing && chatHistory.length > 0 && chatHistory.length < 6 && (
+              <div className="mt-3 pt-2.5 border-t border-cyan-400/15 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={followUpInput}
+                  onChange={e => setFollowUpInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') handleFollowUp() }}
+                  placeholder={`想再多说一句吗？（轻续聊 · 剩余 ${Math.max(1, 3 - Math.floor(chatHistory.length / 2))} 轮）`}
+                  className="cyber-input flex-1 rounded-lg px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleFollowUp}
+                  disabled={!followUpInput.trim()}
+                  className="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-mono border border-cyan-400/35 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 disabled:opacity-40 transition-colors"
+                >
+                  续聊
+                </button>
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

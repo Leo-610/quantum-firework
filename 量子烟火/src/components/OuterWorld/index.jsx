@@ -20,7 +20,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
   const [selectedCanteen, setSelectedCanteen] = useState(CANTEENS[0]?.id || 'canteen_xuehuo')
   const [dishName, setDishName] = useState('')
   const [review, setReview] = useState('')
-  const [style, setStyle] = useState('hupu')
+  const [style, setStyle] = useState(campus.sceneType === 'community' ? 'neighbor' : 'hupu')
   const [result, setResult] = useState(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -265,6 +265,8 @@ export default function OuterWorldPanel({ isMobile = false }) {
 }
 
 const STYLE_LABELS = {
+  neighbor: '邻里种草',
+  hutong:   '胡同大爷',
   hupu:    '虎扑JR',
   luxun:   '鲁迅',
   bingxin: '冰心',

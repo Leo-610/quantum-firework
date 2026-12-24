@@ -53,6 +53,8 @@ const STYLE_PROMPTS = {
   sushi: '苏轼豪放词风：豁达乐观、文采飞扬，可夹杂半文白或短词句，如“一蓑烟雨任平生”“人间有味是清欢”，苦中作乐、气度洒脱。',
   luban: '鲁班手札/古代工匠考据体：以严谨古朴的营造工匠口吻拆解菜品的火候、配比、结构与“工艺缺陷”，一本正经地搞笑。',
   manual: '产品说明书体：严格使用【产品名称】【主要成分】【食用体验】【注意事项】【免责提示】等客观工业说明书格式，制造冷幽默反差。',
+  neighbor: '社区邻里种草体：以热心街坊的口吻实在分享——关注分量够不够、老人小孩适不适合、性价比与卫生新鲜度，亲切真诚、有生活温度。',
+  hutong: '京味儿胡同大爷夸夸体：地道北京胡同热心大爷口吻，善用“您猜怎么着”“要我说啊”“地道”“实在”，幽默豁达、烟火气十足。',
 }
 
 async function fetchGeminiWithFallback(pathSuffix, payload, { stream = false } = {}) {
@@ -160,9 +162,21 @@ export async function streamInnerWithGemini(body = {}, res) {
     `【用户倾诉】\n${userInput}`,
   ].filter(Boolean).join('\n\n')
 
+  // 支持最多最近 3 轮（6 条消息）轻续聊上下文
+  const rawHistory = Array.isArray(body.history) ? body.history.slice(-6) : []
+  const historyContents = rawHistory
+    .filter(m => m && typeof m.text === 'string' && m.text.trim())
+    .map(m => ({
+      role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
+      parts: [{ text: m.text.slice(0, 600) }],
+    }))
+
   const payload = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
-    contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+    contents: [
+      ...historyContents,
+      { role: 'user', parts: [{ text: userPrompt }] },
+    ],
     generationConfig: {
       temperature: 0.85,
       maxOutputTokens: 4096,
@@ -244,6 +258,7 @@ export async function runEmotionWithGemini(body = {}) {
     '  （焦虑/内耗→crystal，失落/难过→flower，迷茫/困惑→grass，坚韧/释然→tree，疲惫/困倦→mushroom，欣喜/希望→star）',
     '- plant_intensity: 0.4 到 1.0 之间的小数，表示情绪浓度',
     '- echo_text: 一段 45–85 字的中文「时空回响」——以“曾有陌生人/学长姐/邻里也经历过类似时刻”的温柔口吻，带给用户“你并不孤单”的共鸣。',
+    '- suggest_support: 布尔值（true/false）。仅当用户流露出极度绝望、轻生、自我伤害或迫切需要专业心理危机援助的语义信号时为 true，普通学业/工作焦虑或日常吐槽为 false。',
     isUnlinked
       ? '注意：用户选择了不关联地点，echo_text 中不要提及任何具体楼宇或地名。'
       : `用户所在片区：${location.name || '城市角落'}，可自然轻描该片区的氛围（但不要编造虚假隐私）。`,
@@ -265,6 +280,7 @@ export async function runEmotionWithGemini(body = {}) {
     plant_glow: parsed.plant_glow || preset.glow,
     plant_intensity: Number.isFinite(intensity) ? Math.max(0.4, Math.min(1, intensity)) : 0.72,
     echo_text: String(parsed.echo_text || '此刻的你并不孤单，总有人曾在同样的夜色里缓缓走过，最后都轻了一点。'),
+    suggest_support: Boolean(parsed.suggest_support),
     provider: 'gemini',
   }
 }

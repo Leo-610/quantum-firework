@@ -18,6 +18,7 @@ import { useAppBoot } from './hooks/useAppBoot'
 import SplashScreen from './components/SplashScreen'
 import SiteMusicPlayer from './components/Music/SiteMusicPlayer'
 import { campus, CAMPUS_ID, switchScene } from './config/campus'
+import { isDemoMode, exitDemoMode } from './utils/demoMode'
 import WeatherHud, { WeatherAtmosphere } from './components/Weather/WeatherHud'
 import { useWeatherStore } from './store/weatherStore'
 
@@ -95,6 +96,20 @@ export default function App() {
       aria-hidden={!bootComplete}
     >
       <MapCanvas />
+      {isDemoMode() && (
+        <div className="fixed top-16 sm:top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto">
+          <div className="hud-glass px-3 py-1 rounded-full border border-emerald-400/40 bg-emerald-950/75 text-[11px] font-mono text-emerald-200 flex items-center gap-2 shadow-lg">
+            <span>✦ 满血演示模式（不覆盖本机数据）</span>
+            <button
+              type="button"
+              onClick={exitDemoMode}
+              className="px-1.5 py-0.5 rounded bg-emerald-400/20 hover:bg-emerald-400/35 text-emerald-100 transition-colors"
+            >
+              退出
+            </button>
+          </div>
+        </div>
+      )}
       {nightWatch && isInner && (
         <div
           className="absolute inset-0 pointer-events-none z-20 transition-opacity duration-700"

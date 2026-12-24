@@ -217,6 +217,7 @@ export async function runEmotionWorkflow({ userText, location }) {
       plant_glow: data.plant_glow || 'rgba(68,136,255,0.64)',
       plant_intensity: data.plant_intensity || 0.6,
       echo_text: data.echo_text || '',
+      suggest_support: Boolean(data.suggest_support),
     }
   } catch (e) {
     console.error('[Emotion Workflow] 错误:', e)
@@ -259,7 +260,7 @@ export async function runFoodWorkflow({ userText, originalReview, dishName, targ
 // ═══════════════════════════════════════════════════════════════════
 // Inner Bot 流式对话（SSE，失败降级 Mock 流式）
 // ═══════════════════════════════════════════════════════════════════
-export async function innerWorldStream({ userInput, location, userId, resonance, onChunk, onDone }) {
+export async function innerWorldStream({ userInput, location, userId, resonance, history, onChunk, onDone }) {
   const enrichedLocation = resonance?.meta
     ? { ...(location || {}), reality: resonance.meta }
     : (location || {})
@@ -273,6 +274,7 @@ export async function innerWorldStream({ userInput, location, userId, resonance,
       message: enrichedInput,
       location: enrichedLocation,
       user_id: userId || 'anonymous',
+      ...(Array.isArray(history) && history.length > 0 ? { history } : {}),
     })
 
     const contentType = response.headers.get('content-type') || ''

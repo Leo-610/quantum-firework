@@ -168,16 +168,28 @@ async function proxyStreamRoute(config, req, res, mapBody) {
 }
 
 // ── 健康检查 ──
-app.get('/health', (_req, res) => {
+app.get('/health', async (_req, res) => {
+  const { getActiveProvider } = await import('../量子烟火/api/_lib/llm-engine.js')
   res.json({
     status: 'ok',
     service: '量子烟火-API代理',
-    endpoints: ['router', 'inner/stream', 'outer', 'emotion', 'food'],
+    provider: getActiveProvider(),
+    endpoints: ['router', 'inner/stream', 'outer', 'emotion', 'food', 'weather'],
   })
 })
 
-// ── Router Bot（意图路由，非流式聚合） ──
-app.post('/api/router', (req, res) => {
+// ── Router Bot（意图路由：Gemini 优先，未配 Key 回退 Coze） ──
+app.post('/api/router', async (req, res) => {
+  const { guardApiRequest } = await import('../量子烟火/api/_lib/guard.js')
+  if (!guardApiRequest(req, res)) return
+  const { shouldUseGemini, runRouterWithGemini } = await import('../量子烟火/api/_lib/llm-engine.js')
+  if (shouldUseGemini()) {
+    try {
+      return res.json(await runRouterWithGemini(req.body || {}))
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message })
+    }
+  }
   proxyJsonRoute(
     { ...CONFIG.router, label: 'Router' },
     req,
@@ -186,8 +198,20 @@ app.post('/api/router', (req, res) => {
   )
 })
 
-// ── Inner Bot（里世界，SSE 流式） ──
-app.post('/api/inner/stream', (req, res) => {
+// ── Inner Bot（里世界 SSE 流式：Gemini 优先，未配 Key 回退 Coze） ──
+app.post('/api/inner/stream', async (req, res) => {
+  const { guardApiRequest } = await import('../量子烟火/api/_lib/guard.js')
+  if (!guardApiRequest(req, res)) return
+  const { shouldUseGemini, streamInnerWithGemini } = await import('../量子烟火/api/_lib/llm-engine.js')
+  if (shouldUseGemini()) {
+    try {
+      await streamInnerWithGemini(req.body || {}, res)
+      return
+    } catch (e) {
+      if (!res.headersSent) return res.status(e.status || 500).json({ error: e.message })
+      return res.end()
+    }
+  }
   proxyStreamRoute(
     { ...CONFIG.inner, label: 'Inner' },
     req,
@@ -196,9 +220,19 @@ app.post('/api/inner/stream', (req, res) => {
   )
 })
 
-// ── Outer Bot（表世界，JSON） ──
-app.post('/api/outer', (req, res) => {
+// ── Outer Bot（表世界 JSON：Gemini 优先，未配 Key 回退 Coze） ──
+app.post('/api/outer', async (req, res) => {
+  const { guardApiRequest } = await import('../量子烟火/api/_lib/guard.js')
+  if (!guardApiRequest(req, res)) return
+  const { shouldUseGemini, runFoodWithGemini } = await import('../量子烟火/api/_lib/llm-engine.js')
   const body = req.body || {}
+  if (shouldUseGemini()) {
+    try {
+      return res.json(await runFoodWithGemini(body))
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message })
+    }
+  }
   proxyJsonRoute(
     { ...CONFIG.outer, label: 'Outer' },
     req,
@@ -212,8 +246,18 @@ app.post('/api/outer', (req, res) => {
   )
 })
 
-// ── 情绪工作流 ──
-app.post('/api/emotion', (req, res) => {
+// ── 情绪工作流（Gemini 优先，未配 Key 回退 Coze） ──
+app.post('/api/emotion', async (req, res) => {
+  const { guardApiRequest } = await import('../量子烟火/api/_lib/guard.js')
+  if (!guardApiRequest(req, res)) return
+  const { shouldUseGemini, runEmotionWithGemini } = await import('../量子烟火/api/_lib/llm-engine.js')
+  if (shouldUseGemini()) {
+    try {
+      return res.json(await runEmotionWithGemini(req.body || {}))
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message })
+    }
+  }
   proxyJsonRoute(
     { ...CONFIG.emotion, label: 'EmotionWF' },
     req,
@@ -225,8 +269,18 @@ app.post('/api/emotion', (req, res) => {
   )
 })
 
-// ── 美食工作流 ──
-app.post('/api/food', (req, res) => {
+// ── 美食工作流（Gemini 优先，未配 Key 回退 Coze） ──
+app.post('/api/food', async (req, res) => {
+  const { guardApiRequest } = await import('../量子烟火/api/_lib/guard.js')
+  if (!guardApiRequest(req, res)) return
+  const { shouldUseGemini, runFoodWithGemini } = await import('../量子烟火/api/_lib/llm-engine.js')
+  if (shouldUseGemini()) {
+    try {
+      return res.json(await runFoodWithGemini(req.body || {}))
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message })
+    }
+  }
   proxyJsonRoute(
     { ...CONFIG.food, label: 'FoodWF' },
     req,

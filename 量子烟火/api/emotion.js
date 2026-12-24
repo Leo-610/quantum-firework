@@ -5,6 +5,7 @@ import {
   proxyJson,
 } from './_lib/coze-proxy.js'
 import { shouldUseGemini, runEmotionWithGemini } from './_lib/llm-engine.js'
+import { guardApiRequest } from './_lib/guard.js'
 
 export default async function handler(req, res) {
   Object.entries(corsHeaders()).forEach(([k, v]) => res.setHeader(k, v))
@@ -13,6 +14,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' })
   }
+  if (!guardApiRequest(req, res)) return
 
   try {
     if (shouldUseGemini()) {
