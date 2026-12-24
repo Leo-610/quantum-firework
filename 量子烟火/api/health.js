@@ -14,6 +14,6 @@ export default async function handler(req, res) {
     service: '量子烟火-API代理',
     platform: 'vercel',
     provider: getActiveProvider(),
-    endpoints: ['router', 'inner/stream', 'outer', 'emotion', 'food', 'weather'],
+    endpoints: ['router', 'inner/stream', 'outer', 'emotion', 'food', 'weather', 'glimmers'],
   })
 }

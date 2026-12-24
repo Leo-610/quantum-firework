@@ -89,6 +89,14 @@ export const useEmotionStore = create((set, get) => ({
     set({ plants, heatmapData: toHeatmapPoints(plants) })
   },
 
+  markCapsuleOpened: (id) => {
+    const plants = get().plants.map(p =>
+      p.id === id ? { ...p, capsuleOpened: true } : p
+    )
+    persistPlants(plants)
+    set({ plants })
+  },
+
   clearPlants: () => {
     if (!DEMO_ACTIVE) {
       localStorage.removeItem(STORAGE_KEY)

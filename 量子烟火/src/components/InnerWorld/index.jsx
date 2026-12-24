@@ -16,6 +16,9 @@ import PlantEffect from './PlantEffect'
 import PsychDisclaimer from './PsychDisclaimer'
 import CrisisGuardrail, { detectCrisisSignal } from './CrisisGuardrail'
 import PlantCodex from './PlantCodex'
+import GlimmerPoolCard from './GlimmerPoolCard'
+import TimeCapsuleCard from './TimeCapsuleCard'
+import EngineTracePill from './EngineTracePill'
 
 const UNLINKED_LOC_ID = 'unlinked'
 
@@ -56,7 +59,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [input, setInput] = useState('')
   const [selectedLoc, setSelectedLoc] = useState(CAMPUS_INNER_LOCATIONS[0]?.id || UNLINKED_LOC_ID)
   const [ephemeralMode, setEphemeralMode] = useState(false)
+  const [capsuleMode, setCapsuleMode] = useState(false)
   const [privacyExpanded, setPrivacyExpanded] = useState(false)
+  const [lastProvider, setLastProvider] = useState(null)
   const [showPlant, setShowPlant] = useState(false)
   const [plantData, setPlantData] = useState(null)
   const [error, setError] = useState(null)
@@ -160,6 +165,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
         if (result.suggest_support) {
           setCrisisVisible(true)
         }
+        if (result.provider) {
+          setLastProvider(result.provider)
+        }
 
         const savedPlant = addPlant({
           lng: isUnlinked ? null : loc.lng,
@@ -171,6 +179,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
           color: result.plant_color,
           glow: result.plant_glow,
           echoText: result.echo_text,
+          ...(capsuleMode ? { capsuleUnlockAt: Date.now() + 7 * 24 * 3600 * 1000, capsuleOpened: false } : {}),
         })
 
         setPlantData(savedPlant)
@@ -243,8 +252,14 @@ export default function InnerWorldPanel({ isMobile = false }) {
             里 · 世 · 界
           </h2>
           <p className="text-xs text-cyan-400/50 mt-1 font-mono">INNER WORLD · 量子共鸣</p>
+          <div className="mt-2">
+            <EngineTracePill isProcessing={isProcessing} lastProvider={lastProvider} />
+          </div>
         </div>
       </div>
+
+      {/* 时光胶囊到期回访 / 封存提示 */}
+      <TimeCapsuleCard />
 
       {/* 天气 × AI 现实共振 & 深夜守夜模式条 */}
       <div className={`rounded-xl px-3 py-2.5 border transition-colors ${
@@ -345,11 +360,25 @@ export default function InnerWorldPanel({ isMobile = false }) {
               <input
                 type="checkbox"
                 checked={ephemeralMode}
-                onChange={e => setEphemeralMode(e.target.checked)}
+                onChange={e => {
+                  setEphemeralMode(e.target.checked)
+                  if (e.target.checked) setCapsuleMode(false)
+                }}
                 className="accent-cyan-400 rounded cursor-pointer"
               />
               <span>仅倾诉不留记录</span>
             </label>
+            {!ephemeralMode && (
+              <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-violet-300/75 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={capsuleMode}
+                  onChange={e => setCapsuleMode(e.target.checked)}
+                  className="accent-violet-400 rounded cursor-pointer"
+                />
+                <span>封存7天胶囊</span>
+              </label>
+            )}
           </div>
         </div>
         {voiceError && (
@@ -503,6 +532,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
           />
         )}
       </AnimatePresence>
+
+      {/* 「只传微光、不传心事」公共善意漂流池 */}
+      <GlimmerPoolCard currentAreaName={isUnlinked ? '' : currentLocName} />
 
       {/* 历史植物数量 */}
       <HistoryStats />

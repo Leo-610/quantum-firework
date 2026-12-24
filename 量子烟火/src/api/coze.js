@@ -218,6 +218,7 @@ export async function runEmotionWorkflow({ userText, location }) {
       plant_intensity: data.plant_intensity || 0.6,
       echo_text: data.echo_text || '',
       suggest_support: Boolean(data.suggest_support),
+      provider: data.provider || 'coze',
     }
   } catch (e) {
     console.error('[Emotion Workflow] 错误:', e)

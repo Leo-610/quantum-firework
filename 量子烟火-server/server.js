@@ -293,6 +293,12 @@ app.post('/api/food', async (req, res) => {
   )
 })
 
+// ── 公共善意微光漂流池 ──
+app.all('/api/glimmers', async (req, res) => {
+  const { default: glimmersHandler } = await import('../量子烟火/api/glimmers.js')
+  return glimmersHandler(req, res)
+})
+
 // ── 海淀实况天气（高德 Web 服务代理）──
 app.get('/api/weather', async (req, res) => {
   try {
