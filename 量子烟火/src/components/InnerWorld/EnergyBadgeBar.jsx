@@ -13,7 +13,7 @@ export default function EnergyBadgeBar() {
   const energyPoints = useEmotionStore(s => s.energyPoints)
   const areaEnergy = useEmotionStore(s => s.areaEnergy)
   const stressLogs = useEmotionStore(s => s.stressLogs)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [cloudStats, setCloudStats] = useState(null)
 
   const badge = getRoleBadge(energyPoints)

@@ -56,10 +56,15 @@ export default function QuickLauncher({ isMobile = false }) {
             </p>
           </div>
           {topArea && (
-            <span className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-full border border-amber-400/40 bg-amber-500/15 text-amber-200">
+            <button
+              type="button"
+              onClick={() => openInnerWithMode('kid')}
+              className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 transition-colors cursor-pointer"
+              title="点击查看完整全校/社区片区战力 PK 榜与公益实效看板"
+            >
               <Flame size={10} className="text-amber-300" />
-              领跑：{topArea.name} {topArea.points}⚡
-            </span>
+              领跑：{topArea.name} {topArea.points}⚡ · 看战力榜 ↗
+            </button>
           )}
         </div>
 
