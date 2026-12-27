@@ -404,10 +404,10 @@ export default function App() {
               >
                 <p className="text-xs font-bold inline-flex items-center gap-1 text-theme-primary">
                   <Sparkles size={14} />
-                  打开社区彩蛋 · 文豪体海报
+                  进入表世界烟火榜
                 </p>
                 <p className={`text-[11px] opacity-60 text-theme-body ${isMobile ? 'text-center' : ''}`}>
-                  吐槽改写 · 战力雷达 · 生成分享海报
+                  吐槽排行榜 · 文豪改写 · 五维战力海报
                 </p>
               </button>
             </motion.div>
