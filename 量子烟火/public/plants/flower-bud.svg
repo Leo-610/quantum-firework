@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="54%" r="56%">
+      <stop offset="0%" stop-color="#3b0d30" stop-opacity="0.78"/>
+      <stop offset="60%" stop-color="#0b1024" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <linearGradient id="bud" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fff1f2"/>
+      <stop offset="55%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#831843"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <ellipse cx="128" cy="202" rx="52" ry="12" fill="#f472b6" fill-opacity="0.2" filter="url(#glow)"/>
+  <!-- Stem & two sepals -->
+  <path d="M128 202 C128 172 126 154 128 136" stroke="#6ee7b7" stroke-width="5" stroke-linecap="round"/>
+  <path d="M128 176 C102 168 86 152 92 138 C110 144 122 158 128 176 Z" fill="#10b981" fill-opacity="0.85"/>
+  <path d="M128 174 C154 166 170 150 164 136 C146 142 134 156 128 174 Z" fill="#10b981" fill-opacity="0.85"/>
+  <!-- Closed luminous lotus bud -->
+  <path d="M128 82 C152 104 154 138 128 152 C102 138 104 104 128 82 Z" fill="url(#bud)" stroke="#ffe4e6" stroke-opacity="0.85" stroke-width="1.4" filter="url(#glow)"/>
+  <circle cx="128" cy="68" r="2.8" fill="#fde047" filter="url(#glow)"/>
+  <circle cx="96" cy="96" r="2" fill="#fbcfe8"/>
+  <circle cx="162" cy="94" r="2.2" fill="#0ff0fc"/>
+</svg>

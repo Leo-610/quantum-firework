@@ -1,13 +1,14 @@
 import React, { useEffect, lazy, Suspense } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { v4 as uuidv4 } from 'uuid'
-import { Menu, X, Sparkles, ChevronDown, Atom, Flame } from 'lucide-react'
+import { Menu, X, Sparkles, ChevronDown, Atom, Flame, Sprout } from 'lucide-react'
 import { AppIconMark } from './components/BrandAssets'
 import MapCanvas from './components/MapCanvas'
 import HeritageStoryCard from './components/MapCanvas/HeritageStoryCard'
 import CounselingCard from './components/MapCanvas/CounselingCard'
 import PlaceActionCard from './components/MapCanvas/PlaceActionCard'
 import FireworkOverlay from './components/MapCanvas/FireworkOverlay'
+const Garden3DScene = lazy(() => import('./components/Garden3D'))
 import WorldSwitch from './components/WorldSwitch'
 import InnerWorldPanel from './components/InnerWorld'
 const OuterWorldPanel = lazy(() => import('./components/OuterWorld'))
@@ -24,7 +25,7 @@ import WeatherHud, { WeatherAtmosphere } from './components/Weather/WeatherHud'
 import { useWeatherStore } from './store/weatherStore'
 
 export default function App() {
-  const { world, isPanelOpen, setPanelOpen, userId, setUserId, mapInstance, selectedLandmark, nightWatch } = useWorldStore()
+  const { world, isPanelOpen, setPanelOpen, setGardenOpen, userId, setUserId, mapInstance, selectedLandmark, nightWatch } = useWorldStore()
   const loadPlantsToHeatmap = useEmotionStore(s => s.loadPlantsToHeatmap)
   const isMobile = useIsMobile()
   const { complete: bootComplete, progress, phase } = useAppBoot()
@@ -147,6 +148,14 @@ export default function App() {
             </span>
             <button
               type="button"
+              onClick={() => setGardenOpen(true)}
+              className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono border border-emerald-400/35 text-emerald-200 bg-emerald-500/15"
+              title="进入全屏 3D 秘密情绪花园"
+            >
+              🌿 花园
+            </button>
+            <button
+              type="button"
               onClick={() => switchScene(CAMPUS_ID === 'community' ? 'bjtu' : 'community')}
               className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors ${
                 isInner
@@ -215,21 +224,32 @@ export default function App() {
           </div>
           <div className="absolute top-4 right-4 z-50 desktop-only">
             <div className="flex flex-col items-end gap-2">
-              <button
-                onClick={() => setPanelOpen(!isPanelOpen)}
-                className={`
-                  hud-glass px-3 py-1.5 rounded-lg text-xs font-mono transition-all duration-300
-                  ${isInner
-                    ? 'bg-cyan-400/08 border border-cyan-400/20 text-cyan-400/70 hover:border-cyan-400/50'
-                    : 'bg-orange-400/08 border border-orange-400/20 text-orange-400/70 hover:border-orange-400/50'
-                  }
-                `}
-              >
-                <span className="inline-flex items-center gap-1">
-                  {isPanelOpen ? <X size={14} /> : <Menu size={14} />}
-                  {isPanelOpen ? '收起' : '展开'}
-                </span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGardenOpen(true)}
+                  className="hud-glass px-3 py-1.5 rounded-lg text-xs font-mono border border-emerald-400/35 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 hover:border-emerald-300/60 transition-all duration-300"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Sprout size={14} /> 3D 秘密花园
+                  </span>
+                </button>
+                <button
+                  onClick={() => setPanelOpen(!isPanelOpen)}
+                  className={`
+                    hud-glass px-3 py-1.5 rounded-lg text-xs font-mono transition-all duration-300
+                    ${isInner
+                      ? 'bg-cyan-400/08 border border-cyan-400/20 text-cyan-400/70 hover:border-cyan-400/50'
+                      : 'bg-orange-400/08 border border-orange-400/20 text-orange-400/70 hover:border-orange-400/50'
+                    }
+                  `}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    {isPanelOpen ? <X size={14} /> : <Menu size={14} />}
+                    {isPanelOpen ? '收起' : '展开'}
+                  </span>
+                </button>
+              </div>
               <div
                 className={`
                   hud-glass px-2.5 py-1 rounded-md text-[10px] font-mono tracking-wide
@@ -403,6 +423,9 @@ export default function App() {
 
       <ParticleLayer world={world} isMobile={isMobile} />
       <FireworkOverlay isMobile={isMobile} />
+      <Suspense fallback={null}>
+        <Garden3DScene />
+      </Suspense>
       {bootComplete && <SiteMusicPlayer isMobile={isMobile} />}
     </div>
 

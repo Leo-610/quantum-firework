@@ -25,6 +25,9 @@ export const useWorldStore = create((set, get) => ({
   // 侧边面板是否展开
   isPanelOpen: false,
 
+  // 独立全屏「3D 秘密花园」是否开启
+  isGardenOpen: false,
+
   // 当前用户 ID（本地 UUID）
   userId: localStorage.getItem('qf_user_id') || null,
 
@@ -49,6 +52,11 @@ export const useWorldStore = create((set, get) => ({
   setMapInstance: (map) => set({ mapInstance: map }),
 
   setPanelOpen: (open) => set({ isPanelOpen: open }),
+
+  setGardenOpen: (open) => set({
+    isGardenOpen: Boolean(open),
+    ...(open ? { isPanelOpen: false, selectedLandmark: null } : {}),
+  }),
 
   openInnerAtLocation: (locId) => set({
     world: 'inner',

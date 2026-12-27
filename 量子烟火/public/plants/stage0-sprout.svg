@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="62%" r="54%">
+      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.72"/>
+      <stop offset="60%" stop-color="#081326" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="soil" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#064e3b" stop-opacity="0.05"/>
+    </radialGradient>
+    <linearGradient id="sproutLeaf" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#d1fae5"/>
+      <stop offset="50%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <!-- Glowing soil mound -->
+  <ellipse cx="128" cy="196" rx="66" ry="20" fill="url(#soil)" filter="url(#glow)"/>
+  <path d="M78 198 C96 178 160 178 178 198 C154 208 102 208 78 198 Z" fill="#1e293b" stroke="#34d399" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Seed shell cracking open -->
+  <ellipse cx="128" cy="186" rx="14" ry="10" fill="#fde68a" fill-opacity="0.85" filter="url(#glow)"/>
+  <!-- Tender stem -->
+  <path d="M128 184 C128 158 124 142 128 124" stroke="#a7f3d0" stroke-width="4.5" stroke-linecap="round" filter="url(#glow)"/>
+  <!-- Two tiny baby cotyledon leaves -->
+  <path d="M128 134 C106 130 90 116 94 100 C112 100 124 114 128 134 Z" fill="url(#sproutLeaf)" stroke="#ecfdf5" stroke-opacity="0.7" stroke-width="1.2" filter="url(#glow)"/>
+  <path d="M128 132 C150 126 164 110 158 96 C140 98 130 112 128 132 Z" fill="url(#sproutLeaf)" stroke="#ecfdf5" stroke-opacity="0.7" stroke-width="1.2" filter="url(#glow)"/>
+  <!-- Dewdrop & floating motes -->
+  <circle cx="104" cy="108" r="3.2" fill="#0ff0fc" filter="url(#glow)"/>
+  <circle cx="128" cy="82" r="2.5" fill="#fde047" filter="url(#glow)"/>
+  <circle cx="96" cy="78" r="2" fill="#6ee7b7"/>
+  <circle cx="164" cy="84" r="2" fill="#0ff0fc"/>
+</svg>

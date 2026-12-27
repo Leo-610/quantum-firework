@@ -65,3 +65,12 @@ export function resolvePlantVisual(plantType) {
     PLANT_SPECIES[1]
   )
 }
+
+/** 按成长阶段返回截然不同的植物插画：0 萌芽 → 1 抽枝含苞 → 2 华丽盛放 */
+export function getPlantStageImage(plantType, growthStage = 2) {
+  const stage = Number(growthStage)
+  if (stage <= 0) return '/plants/stage0-sprout.svg'
+  const visual = resolvePlantVisual(plantType)
+  if (stage === 1) return `/plants/${visual.key}-bud.svg`
+  return visual.image
+}

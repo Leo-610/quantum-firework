@@ -5,12 +5,12 @@ import { useEmotionStore } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { campus, getLiveCoords } from '../../config/campus'
 import { flyTo } from '../../api/amap'
-import { resolvePlantVisual } from '../../constants/plantVisuals'
+import { resolvePlantVisual, getPlantStageImage } from '../../constants/plantVisuals'
 
 const STAGE_META = [
-  { label: '萌芽', badge: '🌱 萌芽', scale: 'scale-[0.76]' },
-  { label: '抽枝', badge: '🌿 抽枝', scale: 'scale-[0.9]' },
-  { label: '盛放', badge: '✨ 盛放', scale: 'scale-100' },
+  { label: '萌芽', badge: '🌱 萌芽' },
+  { label: '抽枝', badge: '🌿 含苞' },
+  { label: '盛放', badge: '✨ 盛放' },
 ]
 
 function getGardenMeta() {
@@ -49,6 +49,7 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
   const addEnergy = useEmotionStore(s => s.addEnergy)
   const mapInstance = useWorldStore(s => s.mapInstance)
   const setPanelOpen = useWorldStore(s => s.setPanelOpen)
+  const setGardenOpen = useWorldStore(s => s.setGardenOpen)
 
   const [selectedId, setSelectedId] = useState(null)
   const [breathing, setBreathing] = useState(false)
@@ -145,14 +146,23 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
             {gardenMeta.subtitle}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleFlyToGarden}
-          className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/25 transition-colors"
-          title="在 3D 地图上点亮并飞往这片秘密花圃"
-        >
-          <MapPin size={10} /> 地图点亮花圃
-        </button>
+        <div className="shrink-0 flex flex-col gap-1 items-end">
+          <button
+            type="button"
+            onClick={() => setGardenOpen(true)}
+            className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded-lg border border-emerald-300/55 bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/35 transition-colors"
+          >
+            <Sparkles size={10} /> 进入3D花园
+          </button>
+          <button
+            type="button"
+            onClick={handleFlyToGarden}
+            className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded-lg border border-emerald-400/25 bg-emerald-500/10 text-emerald-200/80 hover:bg-emerald-500/25 transition-colors"
+            title="在 3D 地图上点亮并飞往这片秘密花圃"
+          >
+            <MapPin size={10} /> 地图点亮花圃
+          </button>
+        </div>
       </div>
 
       {/* 3×3 发光花圃土壤网格 */}
@@ -191,9 +201,9 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
                 {plant.harvested && <span title="已采摘微光">✨</span>}
               </div>
               <img
-                src={visual.image}
+                src={getPlantStageImage(plant.plantType, stageIdx)}
                 alt={visual.name}
-                className={`w-12 h-12 rounded-lg object-cover transition-transform duration-300 ${stage.scale}`}
+                className="w-12 h-12 rounded-lg object-cover transition-all duration-300"
               />
               <span className="text-[9px] font-mono text-cyan-100/75 truncate w-full text-center">
                 {visual.name.split('·')[0].trim()}
