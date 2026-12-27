@@ -70,9 +70,25 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
 
   const handleFlyToGarden = () => {
     const coords = getLiveCoords(gardenMeta.locId)
-    if (mapInstance && coords) {
+    if (!coords) {
+      setToast('当前场景暂未配置花圃坐标')
+      setTimeout(() => setToast(null), 3000)
+      return
+    }
+    const ok = window.__qf_highlightGarden?.({
+      lng: coords.lng,
+      lat: coords.lat,
+      title: gardenMeta.title,
+      count: gardenPlants.length,
+    })
+    if (ok) {
+      setPanelOpen(false)
+    } else if (mapInstance) {
       setPanelOpen(false)
       flyTo(mapInstance, { lng: coords.lng, lat: coords.lat, zoom: 18.4, pitch: 58 })
+    } else {
+      setToast('3D 地图仍在加载中，请稍候再点一次')
+      setTimeout(() => setToast(null), 3000)
     }
   }
 
@@ -133,9 +149,9 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
           type="button"
           onClick={handleFlyToGarden}
           className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded-lg border border-emerald-400/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/25 transition-colors"
-          title="在 3D 地图上查看这片秘密花圃"
+          title="在 3D 地图上点亮并飞往这片秘密花圃"
         >
-          <MapPin size={10} /> 看花圃位置
+          <MapPin size={10} /> 地图点亮花圃
         </button>
       </div>
 

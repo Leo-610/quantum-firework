@@ -6,6 +6,7 @@ import {
   addEmotionPillar,
   addEmberMarkers,
   addFireworkBurst,
+  highlightGardenZone,
   addHeatmapLayer,
   flyTo,
   enableCoordPicker,
@@ -26,6 +27,7 @@ export function useMap(containerId) {
   const heatmapRef = useRef(null)
   const pillarsRef = useRef(new Map())
   const embersRef = useRef([])
+  const gardenZoneRef = useRef([])
   const coordPickerOffRef = useRef(null)
 
   const setMapInstance = useWorldStore(s => s.setMapInstance)
@@ -166,5 +168,21 @@ export function useMap(containerId) {
     addFireworkBurst(mapRef.current, { lng, lat, power })
   }, [])
 
-  return { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars, launchFirework }
+  // 点亮并飞往「秘密情绪花圃」
+  const highlightGarden = useCallback(({ lng, lat, title, count }) => {
+    if (!mapRef.current) return false
+    if (typeof lng !== 'number' || typeof lat !== 'number') return false
+    if (gardenZoneRef.current.length > 0) {
+      try {
+        mapRef.current.remove(gardenZoneRef.current)
+      } catch {
+        // ignore
+      }
+      gardenZoneRef.current = []
+    }
+    gardenZoneRef.current = highlightGardenZone(mapRef.current, { lng, lat, title, count })
+    return true
+  }, [])
+
+  return { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars, launchFirework, highlightGarden }
 }

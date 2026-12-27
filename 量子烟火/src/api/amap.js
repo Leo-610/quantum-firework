@@ -416,6 +416,52 @@ export function addFireworkBurst(map, { lng, lat, power = 70 } = {}) {
   flyTo(map, { lng, lat, zoom: 17.8, pitch: 60 })
 }
 
+/** 在 3D 地图上点亮并聚焦「秘密情绪花圃」发光绿地光圈 */
+export function highlightGardenZone(map, { lng, lat, title = '秘密情绪花圃', count = 0 } = {}) {
+  if (!map || typeof lng !== 'number' || typeof lat !== 'number') return []
+  const elements = []
+
+  ;[72, 46, 22].forEach((radius, i) => {
+    const ring = new AMap.CircleMarker({
+      center: [lng, lat],
+      radius,
+      strokeColor: '#34d399',
+      strokeWeight: i === 0 ? 2 : 1.4,
+      strokeOpacity: 0.85 - i * 0.15,
+      fillColor: '#10b981',
+      fillOpacity: 0.08 + i * 0.06,
+      zIndex: 185 + i,
+    })
+    map.add(ring)
+    elements.push(ring)
+  })
+
+  const label = new AMap.Text({
+    text: `🌱 ${title} · 已种 ${count}/9 株`,
+    position: [lng, lat],
+    anchor: 'bottom-center',
+    offset: new AMap.Pixel(0, -34),
+    style: {
+      'background-color': 'rgba(4, 28, 22, 0.92)',
+      'border': '1px solid rgba(52, 211, 153, 0.7)',
+      'border-radius': '999px',
+      'padding': '4px 12px',
+      'color': '#a7f3d0',
+      'font-size': '12px',
+      'font-weight': '600',
+      'font-family': 'JetBrains Mono, PingFang SC, sans-serif',
+      'box-shadow': '0 0 18px rgba(52, 211, 153, 0.45)',
+      'white-space': 'nowrap',
+    },
+    zIndex: 189,
+  })
+  map.add(label)
+  elements.push(label)
+
+  flyTo(map, { lng, lat, zoom: 18.4, pitch: 58 })
+  return elements
+}
+
 /** 添加情绪热力图图层 */
 export function addHeatmapLayer(map, data) {
   const heatmap = new AMap.HeatMap(map, {
