@@ -20,6 +20,7 @@ import { useIsMobile } from './hooks/useMediaQuery'
 import { useAppBoot } from './hooks/useAppBoot'
 import SplashScreen from './components/SplashScreen'
 import SiteMusicPlayer from './components/Music/SiteMusicPlayer'
+import { RoastLeaderboardFab } from './components/OuterWorld/RoastLeaderboard'
 import { campus, CAMPUS_ID, switchScene } from './config/campus'
 import { isDemoMode, exitDemoMode } from './utils/demoMode'
 import WeatherHud, { WeatherAtmosphere } from './components/Weather/WeatherHud'
@@ -428,6 +429,7 @@ export default function App() {
       <Suspense fallback={null}>
         <Garden3DScene />
       </Suspense>
+      {bootComplete && <RoastLeaderboardFab isMobile={isMobile} />}
       {bootComplete && <SiteMusicPlayer isMobile={isMobile} />}
     </div>
 

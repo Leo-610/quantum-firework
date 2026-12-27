@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react'
-import { Flame, Trophy, AlertTriangle, ThumbsUp, MapPin, ChevronDown } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { Flame, Trophy, AlertTriangle, ThumbsUp, MapPin, ChevronDown, ChevronUp, X } from 'lucide-react'
 import { campus, SCENE_ID } from '../../config/campus'
 import { useFoodStore } from '../../store/foodStore'
+import { useWorldStore } from '../../store/worldStore'
 
 const VOTES_KEY = `qf_roast_votes_${SCENE_ID}`
 
@@ -130,13 +132,18 @@ const TABS = [
 ]
 
 /**
- * 表世界 · 吐槽排行榜（自动融合用户真实吐槽记录 + 场景热梗榜）
+ * 表世界 · 吐槽排行榜（自动融合用户真实吐槽记录 + 场景热梗榜，支持单条展开查看完整评论）
  */
-export default function RoastLeaderboard({ onPickCanteen }) {
+export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onClose }) {
   const logs = useFoodStore(s => s.logs)
   const [tab, setTab] = useState('hot')
   const [expanded, setExpanded] = useState(true)
+  const [openQuotes, setOpenQuotes] = useState({})
   const [votes, setVotes] = useState(() => loadVotes())
+
+  const toggleQuote = (id) => {
+    setOpenQuotes(prev => ({ ...prev, [id]: !prev[id] }))
+  }
 
   const handleVote = (id) => {
     setVotes((prev) => {
@@ -158,7 +165,7 @@ export default function RoastLeaderboard({ onPickCanteen }) {
       canteenName: log.canteenName || '烟火点',
       dishName: log.dishName || '今日特供',
       styleLabel: log.styleLabel || '文豪',
-      quote: (log.rewritten_text || log.review || '').slice(0, 62),
+      quote: String(log.rewritten_text || log.review || '').trim(),
       likes: 18 + (idx % 5) * 3,
       radar: log.radar_data || { price: 6, fullness: 7, queue: 6, shake: 6, risk: 7 },
       isMine: true,
@@ -182,13 +189,13 @@ export default function RoastLeaderboard({ onPickCanteen }) {
   const rankBadge = (idx) => (idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`)
 
   return (
-    <div className="rounded-xl border border-orange-400/25 bg-gradient-to-br from-orange-950/45 via-slate-950/75 to-amber-950/35 p-3 space-y-2.5">
-      <button
-        type="button"
-        onClick={() => setExpanded(v => !v)}
-        className="w-full flex items-center justify-between gap-2 text-left"
-      >
-        <div className="flex items-center gap-1.5 min-w-0">
+    <div className="rounded-xl border border-orange-400/25 bg-gradient-to-br from-orange-950/90 via-slate-950/92 to-amber-950/85 p-3 space-y-2.5 shadow-2xl backdrop-blur-xl">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => { if (!inDrawer) setExpanded(v => !v) }}
+          className="flex-1 flex items-center gap-1.5 min-w-0 text-left"
+        >
           <Trophy size={14} className="text-amber-300 shrink-0" />
           <span className="text-xs font-mono font-bold text-orange-200 truncate">
             {campus.shortName} · 吐槽排行榜
@@ -196,14 +203,32 @@ export default function RoastLeaderboard({ onPickCanteen }) {
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300/90">
             TOP {rankedList.length}
           </span>
-        </div>
-        <ChevronDown
-          size={14}
-          className={`text-orange-300/65 shrink-0 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
-        />
-      </button>
+        </button>
+        {inDrawer ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg text-orange-300/70 hover:text-orange-100 hover:bg-orange-500/15 transition-colors"
+            aria-label="收起吐槽排行榜"
+          >
+            <X size={15} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setExpanded(v => !v)}
+            className="p-0.5 text-orange-300/65 hover:text-orange-100"
+            aria-label="折叠或展开排行榜"
+          >
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
+            />
+          </button>
+        )}
+      </div>
 
-      {expanded && (
+      {(inDrawer || expanded) && (
         <>
           <div className="grid grid-cols-3 gap-1">
             {TABS.map(({ id, label, Icon }) => {
@@ -225,63 +250,155 @@ export default function RoastLeaderboard({ onPickCanteen }) {
             })}
           </div>
 
-          <div className="space-y-2">
-            {rankedList.map((item, idx) => (
-              <div
-                key={item.id}
-                className="rounded-lg border border-orange-400/15 bg-black/30 p-2.5 space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="text-xs font-mono shrink-0">{rankBadge(idx)}</span>
+          <div className={`space-y-2 ${inDrawer ? 'max-h-[54vh] overflow-y-auto pr-0.5' : ''}`}>
+            {rankedList.map((item, idx) => {
+              const isLong = item.quote.length > 42
+              const isOpen = Boolean(openQuotes[item.id])
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-lg border border-orange-400/15 bg-black/35 p-2.5 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-xs font-mono shrink-0">{rankBadge(idx)}</span>
+                      <button
+                        type="button"
+                        onClick={() => item.canteenId && onPickCanteen?.(item.canteenId)}
+                        className="text-xs font-bold text-orange-100 hover:text-amber-300 truncate inline-flex items-center gap-1 transition-colors"
+                        title="点击选中并飞往该地点"
+                      >
+                        <MapPin size={10} className="text-orange-400 shrink-0" />
+                        {item.canteenName} · {item.dishName}
+                      </button>
+                      {item.isMine && (
+                        <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-cyan-500/20 text-cyan-200 shrink-0">
+                          我的
+                        </span>
+                      )}
+                    </div>
+
                     <button
                       type="button"
-                      onClick={() => item.canteenId && onPickCanteen?.(item.canteenId)}
-                      className="text-xs font-bold text-orange-100 hover:text-amber-300 truncate inline-flex items-center gap-1 transition-colors"
-                      title="点击选中并飞往该地点"
+                      onClick={() => handleVote(item.id)}
+                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors ${
+                        item.voted
+                          ? 'border-amber-400/65 bg-amber-500/25 text-amber-200'
+                          : 'border-orange-400/25 bg-orange-500/10 text-orange-200/80 hover:border-orange-400/50'
+                      }`}
+                      title="同意这个吐槽"
                     >
-                      <MapPin size={10} className="text-orange-400 shrink-0" />
-                      {item.canteenName} · {item.dishName}
+                      <ThumbsUp size={10} /> {item.displayLikes}
                     </button>
-                    {item.isMine && (
-                      <span className="text-[9px] font-mono px-1 py-0.5 rounded bg-cyan-500/20 text-cyan-200 shrink-0">
-                        我的
-                      </span>
+                  </div>
+
+                  <div
+                    onClick={() => isLong && toggleQuote(item.id)}
+                    className={isLong ? 'cursor-pointer group' : ''}
+                  >
+                    <p
+                      className={`text-[11px] text-orange-100/85 leading-relaxed whitespace-pre-wrap ${
+                        isOpen ? '' : 'line-clamp-2'
+                      }`}
+                    >
+                      “{item.quote}”
+                    </p>
+                    {isLong && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          toggleQuote(item.id)
+                        }}
+                        className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-mono text-amber-300/85 hover:text-amber-200 transition-colors"
+                      >
+                        {isOpen ? (
+                          <>收起全文 <ChevronUp size={11} /></>
+                        ) : (
+                          <>展开完整评论 <ChevronDown size={11} /></>
+                        )}
+                      </button>
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleVote(item.id)}
-                    className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors ${
-                      item.voted
-                        ? 'border-amber-400/65 bg-amber-500/25 text-amber-200'
-                        : 'border-orange-400/25 bg-orange-500/10 text-orange-200/80 hover:border-orange-400/50'
-                    }`}
-                    title="同意这个吐槽"
-                  >
-                    <ThumbsUp size={10} /> {item.displayLikes}
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-orange-100/75 leading-relaxed line-clamp-2">
-                  “{item.quote}”
-                </p>
-
-                <div className="flex items-center justify-between text-[10px] font-mono text-orange-300/55">
-                  <span>{item.styleLabel}版</span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-300/85">性价比 {item.radar?.price ?? '-'}</span>
-                    <span className={(item.radar?.risk || 0) >= 7 ? 'text-rose-300' : 'text-emerald-300/80'}>
-                      踩雷率 {item.radar?.risk ?? '-'}
-                    </span>
+                  <div className="flex items-center justify-between text-[10px] font-mono text-orange-300/55">
+                    <span>{item.styleLabel}版</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-amber-300/85">性价比 {item.radar?.price ?? '-'}</span>
+                      <span className={(item.radar?.risk || 0) >= 7 ? 'text-rose-300' : 'text-emerald-300/80'}>
+                        踩雷率 {item.radar?.risk ?? '-'}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+/** 右侧悬浮按钮（位于音乐键正上方）+ 弹出式完整吐槽排行榜 */
+export function RoastLeaderboardFab({ isMobile = false }) {
+  const [open, setOpen] = useState(false)
+  const isGardenOpen = useWorldStore(s => s.isGardenOpen)
+  const openOuterAtPlace = useWorldStore(s => s.openOuterAtPlace)
+
+  if (isGardenOpen) return null
+
+  return (
+    <div
+      className="fixed z-[56] flex flex-col items-end gap-2 pointer-events-none"
+      style={{
+        right: 'max(12px, env(safe-area-inset-right))',
+        bottom: isMobile
+          ? 'max(9.5rem, calc(env(safe-area-inset-bottom) + 8.5rem))'
+          : '76px',
+      }}
+    >
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className="pointer-events-auto w-[min(calc(100vw-24px),22rem)]"
+          >
+            <RoastLeaderboard
+              inDrawer
+              onClose={() => setOpen(false)}
+              onPickCanteen={(canteenId) => {
+                openOuterAtPlace(canteenId)
+                setOpen(false)
+              }}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-label={open ? '收起吐槽排行榜' : '打开吐槽排行榜'}
+        title="吐槽排行榜"
+        className={`pointer-events-auto w-12 h-12 rounded-full flex flex-col items-center justify-center border transition-all duration-200 shadow-lg backdrop-blur-md ${
+          open
+            ? 'border-amber-300/80 bg-orange-600/85 text-white shadow-[0_0_18px_rgba(255,107,53,0.45)]'
+            : 'border-orange-400/45 bg-slate-950/80 text-amber-300 hover:border-amber-300/80 hover:bg-orange-950/85 hover:scale-105'
+        }`}
+      >
+        {open ? (
+          <ChevronDown size={18} />
+        ) : (
+          <>
+            <Trophy size={16} />
+            <span className="text-[9px] font-mono leading-none mt-0.5 text-orange-200">榜单</span>
+          </>
+        )}
+      </button>
     </div>
   )
 }
