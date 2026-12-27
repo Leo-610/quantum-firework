@@ -50,6 +50,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (!id.includes('node_modules')) return
+            if (id.includes('three')) return 'vendor-three'
             if (id.includes('echarts') || id.includes('zrender')) return 'vendor-echarts'
             if (id.includes('framer-motion')) return 'vendor-motion'
             if (id.includes('lucide-react')) return 'vendor-icons'
