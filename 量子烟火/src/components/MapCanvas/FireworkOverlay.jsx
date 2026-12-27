@@ -74,6 +74,7 @@ export default function FireworkOverlay({ isMobile = false }) {
     const particles = []
     const rings = []
     const banners = []
+    const MAX_PARTICLES = 260
     let rafId = null
 
     const spawnBurst = (cx, cy, power, tier) => {
@@ -108,9 +109,14 @@ export default function FireworkOverlay({ isMobile = false }) {
         })
       }
 
+      // 防止连点放烟花撑爆粒子数组
+      if (particles.length > MAX_PARTICLES) {
+        particles.splice(0, particles.length - Math.floor(MAX_PARTICLES * 0.6))
+      }
+
       // 1) 几何量子莲花花瓣（极坐标 r = 0.55 + 0.45 * cos(k * theta)）
       const petalCount = tier === 'supernova' ? 8 : tier === 'lotus' ? 6 : 5
-      const ringParticles = tier === 'supernova' ? 96 : tier === 'lotus' ? 72 : 48
+      const ringParticles = tier === 'supernova' ? 76 : tier === 'lotus' ? 58 : 40
       const baseSpeed = tier === 'supernova' ? 6.8 : tier === 'lotus' ? 5.2 : 3.8
 
       for (let i = 0; i < ringParticles; i++) {
@@ -129,7 +135,7 @@ export default function FireworkOverlay({ isMobile = false }) {
           color,
           size: tier === 'supernova' ? 3.2 : 2.6,
           alpha: 1,
-          decay: 0.011 + Math.random() * 0.008,
+          decay: 0.013 + Math.random() * 0.008,
           gravity: 0.045,
           drag: 0.972,
           twinkle: true,
@@ -137,7 +143,7 @@ export default function FireworkOverlay({ isMobile = false }) {
       }
 
       // 2) 内层星芒核心
-      const coreCount = tier === 'supernova' ? 42 : 26
+      const coreCount = tier === 'supernova' ? 28 : 18
       for (let i = 0; i < coreCount; i++) {
         const theta = Math.random() * Math.PI * 2
         const speed = (1.2 + Math.random() * 2.8) * (tier === 'supernova' ? 1.25 : 1)
@@ -192,17 +198,19 @@ export default function FireworkOverlay({ isMobile = false }) {
         r.y += r.vy
         r.vy *= 0.985
 
-        // 绘制升空尾迹
+        // 绘制升空尾迹（无 shadowBlur，双层发光零卡顿）
         if (r.trail.length > 1) {
           ctx.beginPath()
           ctx.moveTo(r.trail[0].x, r.trail[0].y)
           for (const pt of r.trail) ctx.lineTo(pt.x, pt.y)
           ctx.strokeStyle = r.color
-          ctx.lineWidth = 3
-          ctx.shadowColor = r.color
-          ctx.shadowBlur = 14
+          ctx.globalAlpha = 0.35
+          ctx.lineWidth = 7
           ctx.stroke()
-          ctx.shadowBlur = 0
+          ctx.globalAlpha = 0.95
+          ctx.lineWidth = 2.6
+          ctx.stroke()
+          ctx.globalAlpha = 1
         }
 
         if (r.y <= r.targetY || r.vy > -2.5) {
@@ -211,11 +219,11 @@ export default function FireworkOverlay({ isMobile = false }) {
         }
       }
 
-      // 更新冲击波光环
+      // 更新冲击波光环（无 shadowBlur，双层叠加光环）
       for (let i = rings.length - 1; i >= 0; i--) {
         const ring = rings[i]
         ring.radius += (ring.maxRadius - ring.radius) * 0.12
-        ring.alpha -= 0.025
+        ring.alpha -= 0.028
         if (ring.alpha <= 0.02) {
           rings.splice(i, 1)
           continue
@@ -223,20 +231,20 @@ export default function FireworkOverlay({ isMobile = false }) {
         ctx.beginPath()
         ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2)
         ctx.strokeStyle = ring.color
+        ctx.globalAlpha = Math.max(0, ring.alpha * 0.3)
+        ctx.lineWidth = ring.lineWidth * 3
+        ctx.stroke()
         ctx.globalAlpha = Math.max(0, ring.alpha)
         ctx.lineWidth = ring.lineWidth
-        ctx.shadowColor = ring.color
-        ctx.shadowBlur = 18
         ctx.stroke()
-        ctx.shadowBlur = 0
         ctx.globalAlpha = 1
       }
 
-      // 更新烟火粒子
+      // 更新烟火粒子（彻底移除逐粒子 shadowBlur，改为双层同心发光圆，稳稳 60fps）
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i]
         p.trail.push({ x: p.x, y: p.y })
-        if (p.trail.length > 8) p.trail.shift()
+        if (p.trail.length > 6) p.trail.shift()
 
         p.vx *= p.drag
         p.vy = p.vy * p.drag + p.gravity
@@ -257,19 +265,23 @@ export default function FireworkOverlay({ isMobile = false }) {
           ctx.moveTo(p.trail[0].x, p.trail[0].y)
           for (const pt of p.trail) ctx.lineTo(pt.x, pt.y)
           ctx.strokeStyle = p.color
-          ctx.globalAlpha = a * 0.65
+          ctx.globalAlpha = a * 0.55
           ctx.lineWidth = p.size * 0.75
           ctx.stroke()
         }
+
+        // 外层柔光晕 + 内层高亮核心
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, p.size * 2.2, 0, Math.PI * 2)
+        ctx.fillStyle = p.color
+        ctx.globalAlpha = a * 0.26
+        ctx.fill()
 
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2)
         ctx.fillStyle = p.color
         ctx.globalAlpha = a
-        ctx.shadowColor = p.color
-        ctx.shadowBlur = 12
         ctx.fill()
-        ctx.shadowBlur = 0
         ctx.globalAlpha = 1
       }
 
