@@ -384,19 +384,23 @@ export function RoastLeaderboardFab({ isMobile = false }) {
         onClick={() => setOpen(v => !v)}
         aria-label={open ? '收起吐槽排行榜' : '打开吐槽排行榜'}
         title="吐槽排行榜"
-        className={`pointer-events-auto w-12 h-12 rounded-full flex flex-col items-center justify-center border transition-all duration-200 shadow-lg backdrop-blur-md ${
+        className={`pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 shadow-lg overflow-hidden ${
           open
-            ? 'border-amber-300/80 bg-orange-600/85 text-white shadow-[0_0_18px_rgba(255,107,53,0.45)]'
-            : 'border-orange-400/45 bg-slate-950/80 text-amber-300 hover:border-amber-300/80 hover:bg-orange-950/85 hover:scale-105'
+            ? 'border border-amber-300/80 bg-orange-600/85 text-white shadow-[0_0_18px_rgba(255,107,53,0.45)]'
+            : 'hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
         }`}
       >
         {open ? (
-          <ChevronDown size={18} />
+          <ChevronDown size={20} />
         ) : (
-          <>
-            <Trophy size={16} />
-            <span className="text-[9px] font-mono leading-none mt-0.5 text-orange-200">榜单</span>
-          </>
+          <img
+            src="/roast-rank-icon.png"
+            alt="吐槽排行榜"
+            width={48}
+            height={48}
+            draggable={false}
+            className="w-12 h-12 rounded-full object-cover select-none"
+          />
         )}
       </button>
     </div>
