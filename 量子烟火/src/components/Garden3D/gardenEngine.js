@@ -8,6 +8,22 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { buildDetailedPlant3D } from './plantModels3D'
+import {
+  createSkyDomeTexture,
+  createStoneTexture,
+  createWoodTexture,
+  createStrawHatTexture,
+  createCourtyardPathTexture,
+  buildDetailedSoilPlot,
+  buildDetailedStoneBorder,
+  buildVineGardenArchway,
+  buildDetailedGuardianStatue,
+  buildDetailedStoneLantern,
+  buildGardenPropsCluster,
+  buildDetailedWoodenFence,
+  buildScenicTree,
+  buildButterfly,
+} from './gardenProps3D'
 
 const PLOT_SPACING = 2.08
 
@@ -185,254 +201,8 @@ function createHarvestBasketTexture() {
   return tex
 }
 
-// 精细 3D 植物建模已拆分至 ./plantModels3D.js（带叶脉/花瓣丝光/树皮/菌褶程序化纹理与曲面几何）
-
-// ═══════════════════════════════════════════════════════════════════
-// 精细庭院建筑与氛围摆件（石砖围边、草帽雕像、木栅栏、花架、石灯笼、白云）
-// ═══════════════════════════════════════════════════════════════════
-
-function buildBrickBorder(borderHalf) {
-  const g = new THREE.Group()
-  const palette = [0xd6d3d1, 0xcbd5e1, 0xe2e8f0, 0xc4c2be]
-  const brickCountPerSide = 9
-  const totalSpan = borderHalf * 2
-  const brickLen = totalSpan / brickCountPerSide - 0.04
-
-  for (let side = 0; side < 4; side++) {
-    for (let i = 0; i < brickCountPerSide; i++) {
-      const offset = -borderHalf + (i + 0.5) * (totalSpan / brickCountPerSide)
-      const mat = new THREE.MeshStandardMaterial({
-        color: palette[(i + side) % palette.length],
-        roughness: 0.82,
-      })
-      const isHoriz = side < 2
-      const brick = new THREE.Mesh(
-        new THREE.BoxGeometry(isHoriz ? brickLen : 0.34, 0.28, isHoriz ? 0.34 : brickLen),
-        mat
-      )
-      if (side === 0) brick.position.set(offset, 0.15, -borderHalf)
-      if (side === 1) brick.position.set(offset, 0.15, borderHalf)
-      if (side === 2) brick.position.set(-borderHalf, 0.15, offset)
-      if (side === 3) brick.position.set(borderHalf, 0.15, offset)
-      brick.castShadow = true
-      brick.receiveShadow = true
-      g.add(brick)
-    }
-  }
-  return g
-}
-
-function buildGuardianStatue(faceTex) {
-  const statue = new THREE.Group()
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe2e0dc, roughness: 0.72 })
-
-  // 三层精致圆石雕花底座
-  const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.15, 24), stoneMat)
-  b1.position.y = 0.075
-  b1.receiveShadow = true
-  statue.add(b1)
-
-  const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.78, 0.14, 24), stoneMat)
-  b2.position.y = 0.22
-  b2.receiveShadow = true
-  statue.add(b2)
-
-  const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.4, 0.42, 20), stoneMat)
-  ped.position.y = 0.48
-  ped.castShadow = true
-  statue.add(ped)
-
-  // 紫色能量宝石
-  const gem = new THREE.Mesh(
-    new THREE.OctahedronGeometry(0.11, 0),
-    new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x9333ea, emissiveIntensity: 0.9 })
-  )
-  gem.position.set(0, 0.48, 0.36)
-  statue.add(gem)
-
-  // 小精灵身体与微笑圆头
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf5f2eb, roughness: 0.45 })
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.29, 20, 16), bodyMat)
-  body.scale.set(0.92, 1.12, 0.85)
-  body.position.y = 0.94
-  body.castShadow = true
-  statue.add(body)
-
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.33, 24, 18),
-    new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.42 })
-  )
-  head.position.y = 1.44
-  head.rotation.y = -Math.PI / 2
-  head.castShadow = true
-  statue.add(head)
-
-  // 精致金色草帽 + 白色小雏菊装饰
-  const hatMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.62, 0.06, 24), hatMat)
-  brim.position.y = 1.68
-  brim.rotation.x = -0.14
-  brim.castShadow = true
-  statue.add(brim)
-
-  const crown = new THREE.Mesh(
-    new THREE.SphereGeometry(0.31, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-    hatMat
-  )
-  crown.position.y = 1.68
-  crown.castShadow = true
-  statue.add(crown)
-
-  const ribbon = new THREE.Mesh(
-    new THREE.TorusGeometry(0.31, 0.035, 8, 24),
-    new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 })
-  )
-  ribbon.position.y = 1.72
-  ribbon.rotation.x = Math.PI / 2 - 0.14
-  statue.add(ribbon)
-
-  const daisy = new THREE.Mesh(
-    new THREE.SphereGeometry(0.08, 10, 10),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfef08a, emissiveIntensity: 0.35 })
-  )
-  daisy.position.set(0.24, 1.76, 0.24)
-  statue.add(daisy)
-
-  // 手捧 3D 向日葵
-  const sfStem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.025, 0.03, 0.48, 8),
-    new THREE.MeshStandardMaterial({ color: 0x16a34a })
-  )
-  sfStem.position.set(0.28, 1.05, 0.26)
-  sfStem.rotation.z = -0.35
-  statue.add(sfStem)
-
-  const sfHead = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.16, 0.05, 14),
-    new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.35 })
-  )
-  sfHead.position.set(0.38, 1.28, 0.28)
-  sfHead.rotation.x = Math.PI / 2
-  statue.add(sfHead)
-
-  // 底座旁一圈野花小草丛
-  const bushColors = [0x4ade80, 0x22c55e, 0xfacc15, 0xf472b6]
-  for (let i = 0; i < 8; i++) {
-    const a = (Math.PI * 2 * i) / 8
-    const b = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(0.18, 0),
-      new THREE.MeshStandardMaterial({ color: bushColors[i % bushColors.length], roughness: 0.7 })
-    )
-    b.position.set(Math.cos(a) * 0.92, 0.16, Math.sin(a) * 0.92)
-    statue.add(b)
-  }
-
-  statue.userData.isStatue = true
-  return statue
-}
-
-function buildGardenArchway() {
-  const g = new THREE.Group()
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.82 })
-  for (const dir of [-1, 1]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 3.1, 10), woodMat)
-    post.position.set(dir * 1.9, 1.55, 0)
-    post.castShadow = true
-    g.add(post)
-  }
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.2, 0.26), woodMat)
-  beam.position.set(0, 3.05, 0)
-  beam.castShadow = true
-  g.add(beam)
-
-  // 垂挂暖光星星灯串
-  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfbbf24, emissiveIntensity: 1.1 })
-  for (let i = -3; i <= 3; i++) {
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), bulbMat)
-    bulb.position.set(i * 0.54, 2.86 - Math.cos(i * 0.4) * 0.12, 0.12)
-    g.add(bulb)
-  }
-  return g
-}
-
-function buildWoodenFence(length = 6, posts = 4) {
-  const g = new THREE.Group()
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0xa16207, roughness: 0.85 })
-  for (let i = 0; i < posts; i++) {
-    const x = -length / 2 + (i * length) / (posts - 1)
-    const p = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 0.14), woodMat)
-    p.position.set(x, 0.42, 0)
-    p.castShadow = true
-    g.add(p)
-  }
-  for (const y of [0.3, 0.62]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(length + 0.2, 0.1, 0.08), woodMat)
-    rail.position.set(0, y, 0)
-    rail.castShadow = true
-    g.add(rail)
-  }
-  return g
-}
-
-function buildStoneLantern() {
-  const g = new THREE.Group()
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.82 })
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.14, 6), stoneMat)
-  base.position.y = 0.07
-  g.add(base)
-
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.5, 6), stoneMat)
-  post.position.y = 0.38
-  post.castShadow = true
-  g.add(post)
-
-  const lamp = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.2, 0.2, 0.32, 6),
-    new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.0, roughness: 0.25 })
-  )
-  lamp.position.y = 0.78
-  g.add(lamp)
-
-  const roof = new THREE.Mesh(
-    new THREE.ConeGeometry(0.42, 0.26, 6),
-    new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55 })
-  )
-  roof.position.y = 1.06
-  roof.castShadow = true
-  g.add(roof)
-  return g
-}
-
-function buildLushBgTree(scale = 1) {
-  const g = new THREE.Group()
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.28, 1.5, 10),
-    new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.9 })
-  )
-  trunk.position.y = 0.75
-  trunk.castShadow = true
-  g.add(trunk)
-
-  const greens = [0x15803d, 0x16a34a, 0x22c55e]
-  const balls = [
-    [0, 1.9, 0, 0.92],
-    [0.58, 1.55, 0.28, 0.66],
-    [-0.55, 1.6, 0.22, 0.68],
-    [0.12, 1.62, -0.58, 0.64],
-    [0, 2.38, 0, 0.56],
-  ]
-  balls.forEach(([x, y, z, r], i) => {
-    const m = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(r, 1),
-      new THREE.MeshStandardMaterial({ color: greens[i % greens.length], roughness: 0.75 })
-    )
-    m.position.set(x, y, z)
-    m.castShadow = true
-    g.add(m)
-  })
-  g.scale.setScalar(scale)
-  return g
-}
+// 精细 3D 植物建模已拆分至 ./plantModels3D.js
+// 精细 3D 花圃地床/石墙/花架/雕像/道具建模已拆分至 ./gardenProps3D.js
 
 function buildFluffyCloud() {
   const g = new THREE.Group()
@@ -480,36 +250,52 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
   controls.maxPolarAngle = Math.PI * 0.44
   controls.target.set(0, 0.6, 0.2)
 
-  // 光照系统
-  const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3f6212, 1.0)
+  // 光照系统（2K 软阴影 + 暖金主阳 + 柔和边缘补光 + 星夜暖灯）
+  const hemiLight = new THREE.HemisphereLight(0xfffbeb, 0x3f6212, 1.08)
   scene.add(hemiLight)
 
-  const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.75)
-  sunLight.position.set(10, 15, 8)
+  const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.85)
+  sunLight.position.set(10, 15, 9)
   sunLight.castShadow = true
-  sunLight.shadow.mapSize.set(1024, 1024)
+  sunLight.shadow.mapSize.set(2048, 2048)
   sunLight.shadow.camera.near = 1
-  sunLight.shadow.camera.far = 42
-  sunLight.shadow.camera.left = -13
-  sunLight.shadow.camera.right = 13
-  sunLight.shadow.camera.top = 13
-  sunLight.shadow.camera.bottom = -13
-  sunLight.shadow.bias = -0.0004
+  sunLight.shadow.camera.far = 46
+  sunLight.shadow.camera.left = -14
+  sunLight.shadow.camera.right = 14
+  sunLight.shadow.camera.top = 14
+  sunLight.shadow.camera.bottom = -14
+  sunLight.shadow.bias = -0.00035
   scene.add(sunLight)
 
-  const nightLampLight = new THREE.PointLight(0xfbbf24, 0, 16)
-  nightLampLight.position.set(0, 3.6, 0)
+  // 柔和边缘轮廓补光（提升植物与石雕立体感）
+  const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.55)
+  rimLight.position.set(-10, 8, -9)
+  scene.add(rimLight)
+
+  const nightLampLight = new THREE.PointLight(0xfbbf24, 0, 18)
+  nightLampLight.position.set(0, 3.8, 0)
   scene.add(nightLampLight)
 
-  // 纹理资源
+  // 程序化 PBR 纹理资源
   const grassTex = createGrassTexture()
   const soilTex = createFurrowedSoilTexture()
   const faceTex = createStatueFaceTexture()
   const harvestTex = createHarvestBasketTexture()
+  const stoneTex = createStoneTexture()
+  const woodTex = createWoodTexture()
+  const strawTex = createStrawHatTexture()
+  const courtyardTex = createCourtyardPathTexture()
+  const daySkyTex = createSkyDomeTexture(false)
+  const nightSkyTex = createSkyDomeTexture(true)
 
-  // 1. 斑驳青草地 + 暖色泥土庭院 + 鹅卵石踏脚石
+  // 渐变天空穹顶（日间晴空暖阳 / 夜间深蓝星穹）
+  const skyDomeMat = new THREE.MeshBasicMaterial({ map: daySkyTex, side: THREE.BackSide, fog: false })
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(56, 32, 20), skyDomeMat)
+  scene.add(skyDome)
+
+  // 1. 斑驳青草地 + 柔和边缘沙土庭院 + 不规则青石踏脚石
   const grassGround = new THREE.Mesh(
-    new THREE.CircleGeometry(36, 56),
+    new THREE.CircleGeometry(42, 64),
     new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94 })
   )
   grassGround.rotation.x = -Math.PI / 2
@@ -517,94 +303,121 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
   scene.add(grassGround)
 
   const dirtPath = new THREE.Mesh(
-    new THREE.CircleGeometry(6.9, 40),
-    new THREE.MeshStandardMaterial({ color: 0xc2a882, roughness: 0.96 })
+    new THREE.CircleGeometry(7.8, 48),
+    new THREE.MeshStandardMaterial({ map: courtyardTex, transparent: true, roughness: 0.96, depthWrite: false })
   )
   dirtPath.rotation.x = -Math.PI / 2
-  dirtPath.position.y = 0.015
+  dirtPath.position.y = 0.02
   dirtPath.receiveShadow = true
   scene.add(dirtPath)
 
-  // 入口鹅卵石小路
-  const stoneStepMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.85 })
+  // 入口不规则青石踏脚石 + 石缝小草
+  const stoneStepMat = new THREE.MeshStandardMaterial({
+    map: stoneTex,
+    bumpMap: stoneTex,
+    bumpScale: 0.025,
+    color: 0xd6d3cd,
+    roughness: 0.84,
+  })
   for (let i = 0; i < 7; i++) {
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.05, 10), stoneStepMat)
-    step.position.set((i % 2 === 0 ? -0.35 : 0.35), 0.03, 4.1 + i * 0.72)
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.07, 7), stoneStepMat)
+    step.scale.set(1.15, 1, 0.85)
+    step.rotation.y = i * 0.9
+    step.position.set((i % 2 === 0 ? -0.38 : 0.38), 0.035, 4.15 + i * 0.74)
     step.receiveShadow = true
+    step.castShadow = true
     scene.add(step)
   }
 
-  // 2. 36 块独立倒角石砖围边 + 9 块带真实垄沟纹理的肥沃耕地
-  const borderHalf = PLOT_SPACING * 1.5 + 0.28
-  scene.add(buildBrickBorder(borderHalf))
+  // 2. 倒角砌石矮墙 + 四角雕花石柱墩 + 9 块立体圆角隆起垄沟花圃地床
+  const borderHalf = PLOT_SPACING * 1.5 + 0.3
+  scene.add(buildDetailedStoneBorder(borderHalf, stoneTex))
 
   const plotMeshes = []
   const plotHighlight = new THREE.Mesh(
-    new THREE.RingGeometry(0.92, 1.06, 4),
+    new THREE.RingGeometry(0.95, 1.08, 4),
     new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
   )
   plotHighlight.rotation.x = -Math.PI / 2
   plotHighlight.rotation.z = Math.PI / 4
-  plotHighlight.position.y = 0.31
+  plotHighlight.position.y = 0.34
   scene.add(plotHighlight)
 
-  const soilMat = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 0.92 })
   for (let i = 0; i < 9; i++) {
     const { x, z } = getSlotPosition(i)
-    const soil = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.2, 1.9), soilMat)
-    soil.position.set(x, 0.18, z)
-    soil.receiveShadow = true
-    soil.userData.slotIndex = i
-    scene.add(soil)
-    plotMeshes.push(soil)
+    const soilPlot = buildDetailedSoilPlot(soilTex, i)
+    soilPlot.position.set(x, 0, z)
+    scene.add(soilPlot)
+    plotMeshes.push(soilPlot)
   }
 
-  // 3. 庭院精致摆件：草帽守护精灵、北侧木质星星花架、原木栅栏、4 盏石灯笼、远景大树与野花
-  const statue = buildGuardianStatue(faceTex)
-  statue.position.set(4.5, 0.02, 2.3)
-  statue.rotation.y = -0.52
+  // 3. 精装庭院摆件：草帽守护精灵、藤蔓蔷薇花架拱门、雕花木栅栏、4 盏飞檐石灯笼、木桶与浇水壶、樱花/绿意远景树
+  const statue = buildDetailedGuardianStatue(faceTex, stoneTex, strawTex)
+  statue.position.set(4.65, 0.02, 2.35)
+  statue.rotation.y = -0.54
   scene.add(statue)
 
-  const archway = buildGardenArchway()
-  archway.position.set(0, 0, -5.2)
+  const propsCluster = buildGardenPropsCluster(woodTex)
+  propsCluster.position.set(-4.65, 0.02, 2.2)
+  propsCluster.rotation.y = 0.55
+  scene.add(propsCluster)
+
+  const archway = buildVineGardenArchway(woodTex)
+  archway.position.set(0, 0, -5.35)
   scene.add(archway)
 
-  const fLeft = buildWoodenFence(5.5, 4)
-  fLeft.position.set(-5.6, 0, -5.2)
+  const fLeft = buildDetailedWoodenFence(5.8, 5, woodTex)
+  fLeft.position.set(-5.7, 0, -5.35)
   scene.add(fLeft)
 
-  const fRight = buildWoodenFence(5.5, 4)
-  fRight.position.set(5.6, 0, -5.2)
+  const fRight = buildDetailedWoodenFence(5.8, 5, woodTex)
+  fRight.position.set(5.7, 0, -5.35)
   scene.add(fRight)
 
-  for (const [lx, lz] of [[-4.3, -3.7], [4.3, -3.7], [-4.3, 3.7], [4.3, 3.7]]) {
-    const lantern = buildStoneLantern()
+  for (const [lx, lz] of [[-4.35, -3.75], [4.35, -3.75], [-4.35, 3.75], [4.35, 3.75]]) {
+    const lantern = buildDetailedStoneLantern(stoneTex)
     lantern.position.set(lx, 0.02, lz)
     scene.add(lantern)
   }
 
+  // 远景绿树与粉色樱花树交错呼应
   const treePositions = [
-    [-9.2, -7.2, 1.3], [-5.2, -9.2, 1.1], [5.8, -8.8, 1.2],
-    [9.4, -6.2, 1.25], [-9.8, 1.6, 1.15], [9.8, 2.4, 1.1],
-    [-8.0, 7.6, 1.2], [8.2, 7.2, 1.1],
+    [-9.5, -7.2, 1.32, true], [-5.4, -9.4, 1.15, false], [5.8, -9.0, 1.22, true],
+    [9.6, -6.4, 1.28, false], [-10.0, 1.8, 1.18, false], [10.0, 2.5, 1.12, true],
+    [-8.2, 7.8, 1.2, false], [8.4, 7.4, 1.12, false],
   ]
-  for (const [tx, tz, sc] of treePositions) {
-    const tr = buildLushBgTree(sc)
+  for (const [tx, tz, sc, isSakura] of treePositions) {
+    const tr = buildScenicTree(sc, isSakura, woodTex)
     tr.position.set(tx, 0, tz)
     scene.add(tr)
   }
 
-  // 草坪野花点缀
-  const flowerColors = [0xf472b6, 0xfde047, 0x60a5fa, 0xffffff]
-  for (let i = 0; i < 36; i++) {
+  // 草坪野花与三叶草丛点缀
+  const flowerColors = [0xf472b6, 0xfde047, 0x60a5fa, 0xffffff, 0xfb7185]
+  for (let i = 0; i < 44; i++) {
     const angle = Math.random() * Math.PI * 2
-    const dist = 7.2 + Math.random() * 6.5
+    const dist = 7.4 + Math.random() * 7.2
     const fl = new THREE.Mesh(
       new THREE.SphereGeometry(0.11, 8, 8),
-      new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.6 })
+      new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.55 })
     )
     fl.position.set(Math.cos(angle) * dist, 0.1, Math.sin(angle) * dist)
     scene.add(fl)
+  }
+
+  // 3D 飞舞彩蝶（环绕花圃盘旋扇翅）
+  const butterflies = []
+  const bfColors = [0xfef08a, 0xf9a8d4, 0x7dd3fc, 0xfde047]
+  for (let i = 0; i < 4; i++) {
+    const bf = buildButterfly(bfColors[i % bfColors.length])
+    bf.userData = {
+      radius: 2.2 + i * 0.9,
+      speed: 0.45 + i * 0.12,
+      phase: i * 1.7,
+      baseY: 1.5 + (i % 2) * 0.7,
+    }
+    scene.add(bf)
+    butterflies.push(bf)
   }
 
   // 天空 3D 飘动白云（日间可见）
@@ -714,6 +527,23 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
       })
     })
 
+    // 3D 飞舞彩蝶盘旋扇翅
+    for (const bf of butterflies) {
+      const { radius, speed, phase, baseY } = bf.userData
+      const ang = t * speed + phase
+      bf.position.set(
+        Math.cos(ang) * radius,
+        baseY + Math.sin(t * 2.6 + phase) * 0.25,
+        Math.sin(ang) * radius
+      )
+      bf.rotation.y = -ang
+      const flap = Math.sin(t * 16 + phase) * 0.65
+      bf.children.forEach((w) => {
+        if (w.userData.isLeftWing) w.rotation.y = flap
+        if (w.userData.isRightWing) w.rotation.y = -flap
+      })
+    }
+
     // 白云缓缓飘动
     for (const cl of cloudList) {
       cl.position.x += 0.006
@@ -751,7 +581,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         // 仅「盛放且未采摘」时在头顶亮起金色小花篮徽章
         const badgeTex = stage >= 2 && !plant.harvested ? harvestTex : null
         const mesh = buildDetailedPlant3D(plant.plantType, stage, badgeTex)
-        mesh.position.set(x, 0.28, z)
+        mesh.position.set(x, 0.3, z)
         mesh.userData.slotIndex = idx
         plantsGroup.add(mesh)
         activePlantMeshes.push(mesh)
@@ -759,7 +589,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     },
     setSelectedSlot(idx) {
       const { x, z } = getSlotPosition(idx)
-      plotHighlight.position.set(x, 0.305, z)
+      plotHighlight.position.set(x, 0.34, z)
     },
     setWatering(active, slotIdx = 0) {
       if (active) {
@@ -771,25 +601,31 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     setTimeTheme(mode = 'day') {
       const isNight = mode === 'night'
       cloudsGroup.visible = !isNight
+      skyDomeMat.map = isNight ? nightSkyTex : daySkyTex
+      skyDomeMat.needsUpdate = true
       if (isNight) {
         scene.background = new THREE.Color(0x071525)
-        scene.fog = new THREE.FogExp2(0x071525, 0.032)
+        scene.fog = new THREE.FogExp2(0x071525, 0.026)
         hemiLight.color.setHex(0x38bdf8)
         hemiLight.groundColor.setHex(0x064e3b)
-        hemiLight.intensity = 0.55
+        hemiLight.intensity = 0.58
         sunLight.color.setHex(0xbae6fd)
-        sunLight.intensity = 0.78
-        nightLampLight.intensity = 3.2
+        sunLight.intensity = 0.82
+        rimLight.color.setHex(0x6366f1)
+        rimLight.intensity = 0.45
+        nightLampLight.intensity = 3.6
         moteMat.color.setHex(0x6ee7b7)
         moteMat.size = 0.24
       } else {
         scene.background = new THREE.Color(0x9bd7ec)
-        scene.fog = new THREE.FogExp2(0x9bd7ec, 0.02)
+        scene.fog = new THREE.FogExp2(0xc4e8f7, 0.016)
         hemiLight.color.setHex(0xfffbeb)
         hemiLight.groundColor.setHex(0x3f6212)
-        hemiLight.intensity = 1.0
-        sunLight.color.setHex(0xfff7ed)
-        sunLight.intensity = 1.75
+        hemiLight.intensity = 1.08
+        sunLight.color.setHex(0xfff4e0)
+        sunLight.intensity = 1.85
+        rimLight.color.setHex(0xbae6fd)
+        rimLight.intensity = 0.55
         nightLampLight.intensity = 0
         moteMat.color.setHex(0xfef08a)
         moteMat.size = 0.16
@@ -810,6 +646,12 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
       soilTex.dispose()
       faceTex.dispose()
       harvestTex.dispose()
+      stoneTex.dispose()
+      woodTex.dispose()
+      strawTex.dispose()
+      courtyardTex.dispose()
+      daySkyTex.dispose()
+      nightSkyTex.dispose()
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement)
