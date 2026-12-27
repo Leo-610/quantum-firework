@@ -7,7 +7,7 @@
 
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { resolvePlantVisual } from '../../constants/plantVisuals'
+import { buildDetailedPlant3D } from './plantModels3D'
 
 const PLOT_SPACING = 2.08
 
@@ -185,393 +185,7 @@ function createHarvestBasketTexture() {
   return tex
 }
 
-// ═══════════════════════════════════════════════════════════════════
-// 精细 3D 植物建模（6 大品种 × 3 个截然不同的真实 3D 成长形态）
-// ═══════════════════════════════════════════════════════════════════
-
-function createCurvedLeaf(color, emissive = 0x000000, scale = 1) {
-  const shape = new THREE.Shape()
-  shape.moveTo(0, 0)
-  shape.quadraticCurveTo(0.18, 0.22, 0.08, 0.52)
-  shape.quadraticCurveTo(0, 0.65, 0, 0.72)
-  shape.quadraticCurveTo(0, 0.65, -0.08, 0.52)
-  shape.quadraticCurveTo(-0.18, 0.22, 0, 0)
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.025,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    steps: 1,
-    bevelSize: 0.012,
-    bevelThickness: 0.012,
-  })
-  const mat = new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity: emissive ? 0.22 : 0,
-    roughness: 0.42,
-  })
-  const mesh = new THREE.Mesh(geo, mat)
-  mesh.scale.setScalar(scale)
-  mesh.castShadow = true
-  return mesh
-}
-
-function buildCrystalShard(radius, height, mat) {
-  const g = new THREE.Group()
-  const bodyH = height * 0.72
-  const tipH = height * 0.28
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.88, radius, bodyH, 6), mat)
-  body.position.y = bodyH / 2
-  body.castShadow = true
-  g.add(body)
-
-  const tip = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.88, tipH, 6), mat)
-  tip.position.y = bodyH + tipH / 2
-  tip.castShadow = true
-  g.add(tip)
-  return g
-}
-
-function buildPlant3D(plantType, stage, harvestTex) {
-  const group = new THREE.Group()
-  const visual = resolvePlantVisual(plantType)
-  const accentColor = new THREE.Color(visual.color || '#34d399')
-
-  // 立体微湿小土丘
-  const mound = new THREE.Mesh(
-    new THREE.SphereGeometry(0.46, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
-    new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.94 })
-  )
-  mound.scale.set(1, 0.4, 1)
-  mound.receiveShadow = true
-  group.add(mound)
-
-  // ── 阶段 0：破土发光嫩芽（弯曲茎 + 双弧形嫩叶 + 晶莹露珠） ──
-  if (stage <= 0) {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.05, 0),
-      new THREE.Vector3(0.05, 0.26, 0.03),
-      new THREE.Vector3(0, 0.52, 0),
-    ])
-    const stem = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 12, 0.04, 8, false),
-      new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.45 })
-    )
-    stem.castShadow = true
-    group.add(stem)
-
-    const l1 = createCurvedLeaf(0x4ade80, 0x059669, 0.58)
-    l1.position.set(0, 0.46, 0)
-    l1.rotation.set(0.55, 0.2, 0.72)
-    group.add(l1)
-
-    const l2 = createCurvedLeaf(0x34d399, 0x059669, 0.52)
-    l2.position.set(0, 0.48, 0)
-    l2.rotation.set(-0.45, Math.PI + 0.15, 0.68)
-    group.add(l2)
-
-    // 叶尖晶莹露珠
-    const dew = new THREE.Mesh(
-      new THREE.SphereGeometry(0.065, 12, 12),
-      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x0ff0fc, emissiveIntensity: 0.4, roughness: 0.1, transmission: 0.5 })
-    )
-    dew.position.set(-0.22, 0.62, 0.08)
-    group.add(dew)
-    return group
-  }
-
-  // ── 阶段 1：抽枝含苞（弯曲主干 + 6 片舒展弧叶 + 萼片包裹发光花苞） ──
-  if (stage === 1) {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.05, 0),
-      new THREE.Vector3(-0.06, 0.42, 0.04),
-      new THREE.Vector3(0.03, 0.78, -0.02),
-      new THREE.Vector3(0, 1.05, 0),
-    ])
-    const stem = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 16, 0.055, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.55 })
-    )
-    stem.castShadow = true
-    group.add(stem)
-
-    for (let i = 0; i < 6; i++) {
-      const a = (Math.PI * 2 * i) / 6 + 0.3
-      const leaf = createCurvedLeaf(i % 2 === 0 ? 0x22c55e : 0x16a34a, 0x064e3b, 0.68)
-      leaf.position.set(0, 0.36 + (i % 3) * 0.18, 0)
-      leaf.rotation.set(0.85, a, 0.15)
-      group.add(leaf)
-    }
-
-    // 顶部品种特征花蕾/幼晶
-    if (visual.key === 'crystal') {
-      const mat = new THREE.MeshPhysicalMaterial({
-        color: 0xa855f7,
-        emissive: 0x7c3aed,
-        emissiveIntensity: 0.45,
-        roughness: 0.12,
-        metalness: 0.25,
-      })
-      const c1 = buildCrystalShard(0.18, 0.62, mat)
-      c1.position.y = 0.96
-      group.add(c1)
-    } else {
-      const bud = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 16, 14),
-        new THREE.MeshStandardMaterial({
-          color: accentColor,
-          emissive: accentColor,
-          emissiveIntensity: 0.45,
-          roughness: 0.28,
-        })
-      )
-      bud.scale.set(0.82, 1.38, 0.82)
-      bud.position.y = 1.12
-      bud.castShadow = true
-      group.add(bud)
-    }
-    return group
-  }
-
-  // ── 阶段 2：精品级华丽盛放 3D 立体模型 ──
-  if (visual.key === 'crystal') {
-    const crysMat = new THREE.MeshPhysicalMaterial({
-      color: 0xc084fc,
-      emissive: 0x6d28d9,
-      emissiveIntensity: 0.52,
-      roughness: 0.08,
-      metalness: 0.2,
-      clearcoat: 1,
-      clearcoatRoughness: 0.1,
-    })
-    const cyanMat = new THREE.MeshPhysicalMaterial({
-      color: 0x67e8f9,
-      emissive: 0x0891b2,
-      emissiveIntensity: 0.5,
-      roughness: 0.08,
-      clearcoat: 1,
-    })
-    const shards = [
-      { x: 0, z: 0, h: 1.78, r: 0.25, rx: 0, rz: 0, m: crysMat },
-      { x: 0.34, z: 0.18, h: 1.24, r: 0.18, rx: 0.2, rz: -0.28, m: cyanMat },
-      { x: -0.32, z: 0.2, h: 1.32, r: 0.19, rx: 0.22, rz: 0.26, m: crysMat },
-      { x: 0.18, z: -0.34, h: 1.08, r: 0.16, rx: -0.24, rz: -0.14, m: crysMat },
-      { x: -0.26, z: -0.28, h: 0.98, r: 0.15, rx: -0.22, rz: 0.22, m: cyanMat },
-      { x: 0.44, z: -0.1, h: 0.72, r: 0.12, rx: 0.1, rz: -0.42, m: crysMat },
-      { x: -0.44, z: -0.06, h: 0.68, r: 0.12, rx: -0.08, rz: 0.4, m: cyanMat },
-    ]
-    for (const s of shards) {
-      const mesh = buildCrystalShard(s.r, s.h, s.m)
-      mesh.position.set(s.x, 0.06, s.z)
-      mesh.rotation.set(s.rx, 0, s.rz)
-      group.add(mesh)
-    }
-    // 环绕量子星轨环
-    const orbit = new THREE.Mesh(
-      new THREE.TorusGeometry(0.68, 0.02, 8, 40),
-      new THREE.MeshBasicMaterial({ color: 0x0ff0fc, transparent: true, opacity: 0.7 })
-    )
-    orbit.position.y = 1.08
-    orbit.rotation.x = Math.PI * 0.42
-    orbit.userData.spinRing = true
-    group.add(orbit)
-  } else if (visual.key === 'flower') {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.05, 0),
-      new THREE.Vector3(-0.08, 0.55, 0.05),
-      new THREE.Vector3(0, 1.12, 0),
-    ])
-    const stem = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 16, 0.06, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.55 })
-    )
-    stem.castShadow = true
-    group.add(stem)
-
-    for (let i = 0; i < 4; i++) {
-      const lf = createCurvedLeaf(0x16a34a, 0x064e3b, 0.85)
-      lf.position.set(0, 0.32, 0)
-      lf.rotation.set(1.05, (Math.PI * 2 * i) / 4 + 0.3, 0)
-      group.add(lf)
-    }
-
-    // 三层 18 片立体弧形莲瓣
-    const layerConfigs = [
-      { count: 8, color: 0xf472b6, em: 0xdb2777, tilt: 1.12, y: 1.08, s: 0.86 },
-      { count: 6, color: 0xfbcfe8, em: 0xec4899, tilt: 0.72, y: 1.14, s: 0.72 },
-      { count: 4, color: 0xfff1f2, em: 0xf472b6, tilt: 0.36, y: 1.18, s: 0.55 },
-    ]
-    for (const lc of layerConfigs) {
-      for (let i = 0; i < lc.count; i++) {
-        const a = (Math.PI * 2 * i) / lc.count + lc.tilt
-        const petal = createCurvedLeaf(lc.color, lc.em, lc.s)
-        petal.position.set(0, lc.y, 0)
-        petal.rotation.set(lc.tilt, a, 0)
-        group.add(petal)
-      }
-    }
-    const core = new THREE.Mesh(
-      new THREE.SphereGeometry(0.2, 16, 14),
-      new THREE.MeshStandardMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.85 })
-    )
-    core.position.y = 1.24
-    group.add(core)
-  } else if (visual.key === 'mushroom') {
-    const spotsMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, emissive: 0xfef08a, emissiveIntensity: 0.5 })
-    const specs = [
-      { x: 0, z: 0, h: 1.08, r: 0.19, capR: 0.62, color: 0xf59e0b, em: 0xd97706 },
-      { x: -0.45, z: 0.22, h: 0.62, r: 0.12, capR: 0.36, color: 0xa855f7, em: 0x7e22ce },
-      { x: 0.42, z: -0.18, h: 0.72, r: 0.13, capR: 0.4, color: 0xfbbf24, em: 0xd97706 },
-      { x: 0.25, z: 0.38, h: 0.42, r: 0.08, capR: 0.24, color: 0xc084fc, em: 0x9333ea },
-    ]
-    for (const m of specs) {
-      const st = new THREE.Mesh(
-        new THREE.CylinderGeometry(m.r * 0.78, m.r * 1.1, m.h, 14),
-        new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.65 })
-      )
-      st.position.set(m.x, m.h / 2 + 0.04, m.z)
-      st.castShadow = true
-      group.add(st)
-
-      const cap = new THREE.Mesh(
-        new THREE.SphereGeometry(m.capR, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
-        new THREE.MeshStandardMaterial({ color: m.color, emissive: m.em, emissiveIntensity: 0.38, roughness: 0.3 })
-      )
-      cap.position.set(m.x, m.h + 0.02, m.z)
-      cap.castShadow = true
-      group.add(cap)
-
-      // 立体菌斑
-      for (let k = 0; k < 5; k++) {
-        const a = (Math.PI * 2 * k) / 5 + m.x
-        const sp = new THREE.Mesh(new THREE.SphereGeometry(m.capR * 0.13, 8, 8), spotsMat)
-        sp.position.set(m.x + Math.cos(a) * m.capR * 0.58, m.h + m.capR * 0.58, m.z + Math.sin(a) * m.capR * 0.58)
-        group.add(sp)
-      }
-    }
-  } else if (visual.key === 'star') {
-    const starMat = new THREE.MeshStandardMaterial({
-      color: 0xe0f2fe,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.75,
-      roughness: 0.15,
-    })
-    const specs = [
-      { x: 0, z: 0, h: 1.5, s: 0.28 },
-      { x: -0.36, z: 0.2, h: 1.14, s: 0.2 },
-      { x: 0.34, z: -0.22, h: 1.24, s: 0.22 },
-      { x: 0.24, z: 0.32, h: 0.96, s: 0.18 },
-      { x: -0.24, z: -0.3, h: 1.02, s: 0.18 },
-    ]
-    for (const c of specs) {
-      const stalk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.024, 0.042, c.h, 8),
-        new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 })
-      )
-      stalk.position.set(c.x, c.h / 2, c.z)
-      group.add(stalk)
-
-      const starGroup = new THREE.Group()
-      starGroup.position.set(c.x, c.h + 0.06, c.z)
-      const s1 = new THREE.Mesh(new THREE.OctahedronGeometry(c.s, 0), starMat)
-      s1.scale.set(1.4, 0.55, 0.55)
-      const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(c.s, 0), starMat)
-      s2.scale.set(0.55, 1.4, 0.55)
-      const s3 = new THREE.Mesh(new THREE.OctahedronGeometry(c.s, 0), starMat)
-      s3.scale.set(0.55, 0.55, 1.4)
-      starGroup.add(s1, s2, s3)
-      starGroup.userData.spinStar = true
-      group.add(starGroup)
-    }
-  } else if (visual.key === 'grass') {
-    for (let i = 0; i < 12; i++) {
-      const a = (Math.PI * 2 * i) / 12
-      const lf = createCurvedLeaf(i % 2 === 0 ? 0x22c55e : 0x34d399, 0x059669, 0.95 + (i % 3) * 0.18)
-      lf.position.set(Math.cos(a) * 0.14, 0.14, Math.sin(a) * 0.14)
-      lf.rotation.set(0.55 + (i % 2) * 0.25, a, 0)
-      group.add(lf)
-    }
-    const dewMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x0ff0fc, emissiveIntensity: 0.85 })
-    for (let i = 0; i < 4; i++) {
-      const a = (Math.PI * 2 * i) / 4 + 0.4
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), dewMat)
-      orb.position.set(Math.cos(a) * 0.42, 1.05 + (i % 2) * 0.22, Math.sin(a) * 0.42)
-      group.add(orb)
-    }
-  } else {
-    // 精品级 3D 挂满金果的微光果树（致敬王者农场大果树！）
-    const trunkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.05, 0),
-      new THREE.Vector3(-0.06, 0.45, 0.04),
-      new THREE.Vector3(0.02, 0.92, -0.02),
-    ])
-    const trunk = new THREE.Mesh(
-      new THREE.TubeGeometry(trunkCurve, 12, 0.16, 10, false),
-      new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.88 })
-    )
-    trunk.castShadow = true
-    group.add(trunk)
-
-    // 8 团饱满交错的翠绿树冠簇
-    const leafColors = [0x15803d, 0x16a34a, 0x22c55e, 0x14532d]
-    const puffs = [
-      { x: 0, y: 1.48, z: 0, r: 0.62 },
-      { x: 0.42, y: 1.18, z: 0.22, r: 0.46 },
-      { x: -0.44, y: 1.2, z: 0.18, r: 0.48 },
-      { x: 0.18, y: 1.16, z: -0.42, r: 0.46 },
-      { x: -0.26, y: 1.22, z: -0.36, r: 0.44 },
-      { x: 0.24, y: 1.68, z: 0.18, r: 0.38 },
-      { x: -0.22, y: 1.66, z: -0.16, r: 0.38 },
-      { x: 0, y: 1.92, z: 0, r: 0.34 },
-    ]
-    puffs.forEach((p, idx) => {
-      const mat = new THREE.MeshStandardMaterial({
-        color: leafColors[idx % leafColors.length],
-        emissive: 0x064e3b,
-        emissiveIntensity: 0.12,
-        roughness: 0.72,
-      })
-      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(p.r, 1), mat)
-      puff.position.set(p.x, p.y, p.z)
-      puff.castShadow = true
-      puff.receiveShadow = true
-      group.add(puff)
-    })
-
-    // 挂在树冠外围的 9 颗饱满光泽金果（带高光）
-    const fruitMat = new THREE.MeshPhysicalMaterial({
-      color: 0xfbbf24,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.45,
-      roughness: 0.2,
-      clearcoat: 0.9,
-    })
-    for (let i = 0; i < 9; i++) {
-      const a = (Math.PI * 2 * i) / 9
-      const r = i % 2 === 0 ? 0.66 : 0.48
-      const y = i % 2 === 0 ? 1.15 : 1.56
-      const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 12), fruitMat)
-      fruit.scale.set(0.95, 1.12, 0.95)
-      fruit.position.set(Math.cos(a) * r, y, Math.sin(a) * r)
-      fruit.castShadow = true
-      group.add(fruit)
-    }
-  }
-
-  // 盛放期头顶悬浮「金色收获小花篮徽章」
-  if (harvestTex) {
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: harvestTex, transparent: true, depthWrite: false })
-    )
-    sprite.scale.set(0.82, 0.82, 1)
-    sprite.position.set(0, 2.48, 0)
-    sprite.userData.isHarvestBadge = true
-    group.add(sprite)
-  }
-
-  return group
-}
+// 精细 3D 植物建模已拆分至 ./plantModels3D.js（带叶脉/花瓣丝光/树皮/菌褶程序化纹理与曲面几何）
 
 // ═══════════════════════════════════════════════════════════════════
 // 精细庭院建筑与氛围摆件（石砖围边、草帽雕像、木栅栏、花架、石灯笼、白云）
@@ -1080,15 +694,19 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     const t = clock.getElapsedTime()
     controls.update()
 
-    // 植物微风轻摆 + 星环旋转 + 金色小花篮悬浮
+    // 植物微风轻摆 + 双星轨旋转 + 3D星花旋转 + 金色小花篮悬浮
     activePlantMeshes.forEach((mesh, idx) => {
-      mesh.rotation.z = Math.sin(t * 1.5 + idx * 0.9) * 0.032
+      mesh.rotation.z = Math.sin(t * 1.45 + idx * 0.9) * 0.03
+      mesh.rotation.x = Math.cos(t * 1.1 + idx * 1.3) * 0.016
       mesh.traverse((child) => {
         if (child.userData.isHarvestBadge) {
-          child.position.y = 2.42 + Math.sin(t * 2.8 + idx) * 0.14
+          child.position.y = 2.48 + Math.sin(t * 2.8 + idx) * 0.14
         }
         if (child.userData.spinRing) {
           child.rotation.z = t * 0.9
+        }
+        if (child.userData.spinRingReverse) {
+          child.rotation.z = -t * 1.15
         }
         if (child.userData.spinStar) {
           child.rotation.y = t * 1.1 + idx
@@ -1130,7 +748,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         if (!plant) return
         const { x, z } = getSlotPosition(idx)
         const stage = Math.min(2, Number(plant.growthStage) || 0)
-        const mesh = buildPlant3D(plant.plantType, stage, harvestTex)
+        const mesh = buildDetailedPlant3D(plant.plantType, stage, harvestTex)
         mesh.position.set(x, 0.28, z)
         mesh.userData.slotIndex = idx
         plantsGroup.add(mesh)
