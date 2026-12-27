@@ -135,16 +135,16 @@ async function renderPosterDataUrl({ canteenName, dishName, styleLabel, rewritte
     ctx.fillText(line, 102, 358 + idx * 36)
   })
 
-  // 五维战力雷达图
+  // 五维战力雷达图（与标题及底部分割线均保留充足呼吸间距，避免标签重叠）
   const cx = W / 2
-  const cy = 830
-  const maxR = 148
+  const cy = 856
+  const maxR = 134
   const n = RADAR_AXES.length
 
   ctx.fillStyle = '#ff8c42'
   ctx.font = 'bold 22px "JetBrains Mono", monospace'
   ctx.textAlign = 'center'
-  ctx.fillText('◈ 五维战力评估 ◈', cx, 650)
+  ctx.fillText('◈ 五维战力评估 ◈', cx, 646)
 
   // 网格同心五边形
   for (let level = 1; level <= 4; level++) {
@@ -175,8 +175,8 @@ async function renderPosterDataUrl({ canteenName, dishName, styleLabel, rewritte
     ctx.stroke()
 
     const val = Number(radarData?.[axis.key] ?? 7)
-    const lx = cx + (maxR + 42) * Math.cos(angle)
-    const ly = cy + (maxR + 34) * Math.sin(angle)
+    const lx = cx + (maxR + 50) * Math.cos(angle)
+    const ly = cy + (maxR + 30) * Math.sin(angle)
     ctx.fillStyle = '#ffd28a'
     ctx.font = 'bold 21px "PingFang SC", "Microsoft YaHei", sans-serif'
     ctx.textAlign = 'center'
