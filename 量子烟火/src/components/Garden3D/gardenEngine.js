@@ -1,7 +1,8 @@
 /**
- * 量子烟火 · Three.js 精品级 3D 治愈花园引擎 v2
- * - 程序化 PBR 纹理：斑驳青草地、真实垄沟耕地、鹅卵石小径、草帽精灵笑脸
- * - 精细庭院建模：36 块独立倒角石砖围边、原木栅栏、北侧木质花架与暖光彩灯、飞檐石灯笼、手捧向日葵的草帽守护精灵、飘动 3D 白云与星夜弯月
+ * 量子烟火 · Three.js 精品级 3D 治愈花园引擎 v3
+ * - 程序化 PBR 纹理：斑驳青草地、真实垄沟耕地 + 独立灰度凹凸图、鹅卵石小径、草帽精灵笑脸
+ * - 精细化花圃建模：连续起伏垄沟地形 + 种植穴 + 田埂压边 + 土块/护根卵石/草簇/育苗木标牌（InstancedMesh）
+ * - 双层错缝砌石围墙 + 砂浆缝 + 压顶石 + 四角雕花石墩；原木栅栏、北侧木质花架与暖光彩灯、飞檐石灯笼、手捧向日葵的草帽守护精灵、飘动 3D 白云与星夜弯月
  * - 6 种情绪植物 × 3 阶段高精度 3D 立体模型 + 王者农场风格金色小花篮收获徽章
  */
 
@@ -11,10 +12,13 @@ import { buildDetailedPlant3D } from './plantModels3D'
 import {
   createSkyDomeTexture,
   createStoneTexture,
+  createStoneBumpTexture,
+  createSoilBumpTexture,
   createWoodTexture,
   createStrawHatTexture,
   createCourtyardPathTexture,
   buildDetailedSoilPlot,
+  buildSoilDetailsInstanced,
   buildDetailedStoneBorder,
   buildVineGardenArchway,
   buildDetailedGuardianStatue,
@@ -23,7 +27,15 @@ import {
   buildDetailedWoodenFence,
   buildScenicTree,
   buildButterfly,
+  disposeGardenPropsCache,
 } from './gardenProps3D'
+import {
+  buildRollingHills,
+  buildBrookAndBridge,
+  buildGardenCottage,
+  buildBorderFlowerHedges,
+  buildWildflowerClusters,
+} from './gardenLandscape3D'
 
 const PLOT_SPACING = 2.08
 
@@ -220,9 +232,11 @@ function buildFluffyCloud() {
 // 主引擎入口
 // ═══════════════════════════════════════════════════════════════════
 
-export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } = {}) {
+export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, detailLevel } = {}) {
   const width = container.clientWidth || window.innerWidth
   const height = container.clientHeight || window.innerHeight
+  // 高/低模分级：移动端或窄屏自动降级细节密度，降低顶点与实例化开销
+  const lod = detailLevel || (width < 768 ? 'low' : 'high')
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x9bd7ec)
@@ -279,6 +293,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
   // 程序化 PBR 纹理资源
   const grassTex = createGrassTexture()
   const soilTex = createFurrowedSoilTexture()
+  const soilBumpTex = createSoilBumpTexture()
+  const stoneBumpTex = createStoneBumpTexture()
   const faceTex = createStatueFaceTexture()
   const harvestTex = createHarvestBasketTexture()
   const stoneTex = createStoneTexture()
@@ -329,27 +345,30 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     scene.add(step)
   }
 
-  // 2. 倒角砌石矮墙 + 四角雕花石柱墩 + 9 块立体圆角隆起垄沟花圃地床
+  // 2. 双层错缝砌石矮墙 + 压顶石 + 雕花角柱 + 9 块连续垄沟花圃地床 + 实例化细节层
   const borderHalf = PLOT_SPACING * 1.5 + 0.3
-  scene.add(buildDetailedStoneBorder(borderHalf, stoneTex))
+  scene.add(buildDetailedStoneBorder(borderHalf, stoneTex, { bumpTex: stoneBumpTex, detailLevel: lod }))
 
   const plotMeshes = []
   const plotHighlight = new THREE.Mesh(
-    new THREE.RingGeometry(0.95, 1.08, 4),
+    new THREE.RingGeometry(0.99, 1.11, 4),
     new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide })
   )
   plotHighlight.rotation.x = -Math.PI / 2
   plotHighlight.rotation.z = Math.PI / 4
-  plotHighlight.position.y = 0.34
+  plotHighlight.position.y = 0.42
   scene.add(plotHighlight)
 
+  const plotPositions = []
   for (let i = 0; i < 9; i++) {
     const { x, z } = getSlotPosition(i)
-    const soilPlot = buildDetailedSoilPlot(soilTex, i)
+    const soilPlot = buildDetailedSoilPlot(soilTex, i, { bumpTex: soilBumpTex, detailLevel: lod })
     soilPlot.position.set(x, 0, z)
     scene.add(soilPlot)
     plotMeshes.push(soilPlot)
+    plotPositions.push({ x, z, slotIndex: i })
   }
+  scene.add(buildSoilDetailsInstanced(plotPositions, { detailLevel: lod }))
 
   // 3. 精装庭院摆件：草帽守护精灵、藤蔓蔷薇花架拱门、雕花木栅栏、4 盏飞檐石灯笼、木桶与浇水壶、樱花/绿意远景树
   const statue = buildDetailedGuardianStatue(faceTex, stoneTex, strawTex)
@@ -382,9 +401,9 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
 
   // 远景绿树与粉色樱花树交错呼应
   const treePositions = [
-    [-9.5, -7.2, 1.32, true], [-5.4, -9.4, 1.15, false], [5.8, -9.0, 1.22, true],
-    [9.6, -6.4, 1.28, false], [-10.0, 1.8, 1.18, false], [10.0, 2.5, 1.12, true],
-    [-8.2, 7.8, 1.2, false], [8.4, 7.4, 1.12, false],
+    [-11.8, -7.2, 1.32, true], [-5.4, -9.8, 1.15, false], [5.8, -9.2, 1.22, true],
+    [11.8, -6.2, 1.28, false], [-10.4, 2.2, 1.18, false], [11.6, 3.0, 1.12, true],
+    [-8.4, 8.2, 1.2, false], [10.4, 7.8, 1.12, false],
   ]
   for (const [tx, tz, sc, isSakura] of treePositions) {
     const tr = buildScenicTree(sc, isSakura, woodTex)
@@ -392,18 +411,19 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     scene.add(tr)
   }
 
-  // 草坪野花与三叶草丛点缀
-  const flowerColors = [0xf472b6, 0xfde047, 0x60a5fa, 0xffffff, 0xfb7185]
-  for (let i = 0; i < 44; i++) {
-    const angle = Math.random() * Math.PI * 2
-    const dist = 7.4 + Math.random() * 7.2
-    const fl = new THREE.Mesh(
-      new THREE.SphereGeometry(0.11, 8, 8),
-      new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length], roughness: 0.55 })
-    )
-    fl.position.set(Math.cos(angle) * dist, 0.1, Math.sin(angle) * dist)
-    scene.add(fl)
-  }
+  // 4. 山谷庄园级外围景观：连绵绿意远山、蜿蜒波光小溪与拱形原木桥、红瓦暖光园艺小木屋、绣球灌木花带、多瓣立体野花簇
+  scene.add(buildRollingHills())
+
+  const { group: brookGroup, waterTex: brookWaterTex } = buildBrookAndBridge(woodTex, stoneTex)
+  scene.add(brookGroup)
+
+  const { group: cottageGroup, windowMat: cottageWinMat } = buildGardenCottage(woodTex, stoneTex)
+  cottageGroup.position.set(-7.8, 0, -7.2)
+  cottageGroup.rotation.y = 0.52
+  scene.add(cottageGroup)
+
+  scene.add(buildBorderFlowerHedges(borderHalf))
+  scene.add(buildWildflowerClusters(lod === 'low' ? 20 : 38))
 
   // 3D 飞舞彩蝶（环绕花圃盘旋扇翅）
   const butterflies = []
@@ -544,6 +564,9 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
       })
     }
 
+    // 小溪波光流动
+    brookWaterTex.offset.x -= 0.0045
+
     // 白云缓缓飘动
     for (const cl of cloudList) {
       cl.position.x += 0.006
@@ -581,7 +604,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         // 仅「盛放且未采摘」时在头顶亮起金色小花篮徽章
         const badgeTex = stage >= 2 && !plant.harvested ? harvestTex : null
         const mesh = buildDetailedPlant3D(plant.plantType, stage, badgeTex)
-        mesh.position.set(x, 0.3, z)
+        mesh.position.set(x, 0.36, z)
         mesh.userData.slotIndex = idx
         plantsGroup.add(mesh)
         activePlantMeshes.push(mesh)
@@ -589,12 +612,12 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
     },
     setSelectedSlot(idx) {
       const { x, z } = getSlotPosition(idx)
-      plotHighlight.position.set(x, 0.34, z)
+      plotHighlight.position.set(x, 0.42, z)
     },
     setWatering(active, slotIdx = 0) {
       if (active) {
         const { x, z } = getSlotPosition(slotIdx)
-        rainGroup.position.set(x, 0.28, z)
+        rainGroup.position.set(x, 0.36, z)
       }
       rainGroup.visible = Boolean(active)
     },
@@ -614,6 +637,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         rimLight.color.setHex(0x6366f1)
         rimLight.intensity = 0.45
         nightLampLight.intensity = 3.6
+        cottageWinMat.emissiveIntensity = 1.65
         moteMat.color.setHex(0x6ee7b7)
         moteMat.size = 0.24
       } else {
@@ -627,6 +651,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         rimLight.color.setHex(0xbae6fd)
         rimLight.intensity = 0.55
         nightLampLight.intensity = 0
+        cottageWinMat.emissiveIntensity = 0.45
         moteMat.color.setHex(0xfef08a)
         moteMat.size = 0.16
       }
@@ -644,6 +669,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
       controls.dispose()
       grassTex.dispose()
       soilTex.dispose()
+      soilBumpTex.dispose()
+      stoneBumpTex.dispose()
       faceTex.dispose()
       harvestTex.dispose()
       stoneTex.dispose()
@@ -652,6 +679,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
       courtyardTex.dispose()
       daySkyTex.dispose()
       nightSkyTex.dispose()
+      brookWaterTex.dispose()
+      disposeGardenPropsCache()
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement)
