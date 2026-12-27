@@ -166,10 +166,40 @@ export const useEmotionStore = create((set, get) => ({
     return nextStage
   },
 
-  /** 采摘盛放植物，转化为一缕微光种子 */
+  /** 采摘盛放植物（防重复采摘同一茬） */
   harvestPlant: (id) => {
+    let didHarvest = false
+    const plants = get().plants.map(p => {
+      if (p.id !== id) return p
+      if (p.harvested) return p
+      didHarvest = true
+      return {
+        ...p,
+        harvested: true,
+        harvestedAt: new Date().toISOString(),
+        harvestCount: (Number(p.harvestCount) || 0) + 1,
+      }
+    })
+    if (didHarvest) {
+      persistPlants(plants)
+      set({ plants })
+    }
+    return didHarvest
+  },
+
+  /** 修剪已采摘植物，重新蓄力孕育下一茬（回到含苞期，浇水 1 次即可再盛放） */
+  regrowPlant: (id) => {
     const plants = get().plants.map(p =>
-      p.id === id ? { ...p, harvested: true, harvestedAt: new Date().toISOString() } : p
+      p.id === id ? { ...p, growthStage: 1, harvested: false } : p
+    )
+    persistPlants(plants)
+    set({ plants })
+  },
+
+  /** 腾出花圃格子（仅从 3×3 花圃移出，保留在图鉴与记忆中） */
+  archiveFromGarden: (id) => {
+    const plants = get().plants.map(p =>
+      p.id === id ? { ...p, archivedFromGarden: true } : p
     )
     persistPlants(plants)
     set({ plants })

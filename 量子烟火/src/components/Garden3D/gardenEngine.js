@@ -748,7 +748,9 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue } 
         if (!plant) return
         const { x, z } = getSlotPosition(idx)
         const stage = Math.min(2, Number(plant.growthStage) || 0)
-        const mesh = buildDetailedPlant3D(plant.plantType, stage, harvestTex)
+        // 仅「盛放且未采摘」时在头顶亮起金色小花篮徽章
+        const badgeTex = stage >= 2 && !plant.harvested ? harvestTex : null
+        const mesh = buildDetailedPlant3D(plant.plantType, stage, badgeTex)
         mesh.position.set(x, 0.28, z)
         mesh.userData.slotIndex = idx
         plantsGroup.add(mesh)

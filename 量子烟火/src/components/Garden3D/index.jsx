@@ -46,6 +46,8 @@ export default function Garden3DScene() {
   const addPlant = useEmotionStore(s => s.addPlant)
   const waterPlant = useEmotionStore(s => s.waterPlant)
   const harvestPlant = useEmotionStore(s => s.harvestPlant)
+  const regrowPlant = useEmotionStore(s => s.regrowPlant)
+  const archiveFromGarden = useEmotionStore(s => s.archiveFromGarden)
   const addEnergy = useEmotionStore(s => s.addEnergy)
 
   const mountRef = useRef(null)
@@ -66,7 +68,7 @@ export default function Garden3DScene() {
   const [glimmerDraft, setGlimmerDraft] = useState('')
   const [sendingGlimmer, setSendingGlimmer] = useState(false)
 
-  const gardenPlants = [...plants].slice(-9)
+  const gardenPlants = plants.filter(p => !p.archivedFromGarden).slice(-9)
   const slots = Array.from({ length: 9 }, (_, i) => gardenPlants[i] || null)
   const selectedPlant = slots[selectedSlot] || null
   const badge = getRoleBadge(energyPoints)
@@ -181,6 +183,30 @@ export default function Garden3DScene() {
     }
   }
 
+  /** 爽快一键采摘（无需写字，直接收割烟火能量，3D 头顶金色小花篮立刻收起） */
+  const handleQuickHarvest = () => {
+    if (!selectedPlant || selectedPlant.harvested) return
+    const ok = harvestPlant(selectedPlant.id)
+    if (!ok) return
+    addEnergy(15, '秘密花园')
+    const visual = resolvePlantVisual(selectedPlant.plantType)
+    showToast(`🧺 采摘成功！「${visual.name}」的盛放能量已收入囊中（+15 烟火值）`)
+  }
+
+  /** 修剪已采摘植物，重新蓄力孕育下一茬 */
+  const handleRegrowPlant = () => {
+    if (!selectedPlant) return
+    regrowPlant(selectedPlant.id)
+    showToast('🌿 已修剪枝叶！植物回到「抽枝含苞」期，再呼吸浇水 1 次即可二茬盛放')
+  }
+
+  /** 腾出当前花格（保留图鉴记录） */
+  const handleArchiveSlot = () => {
+    if (!selectedPlant) return
+    archiveFromGarden(selectedPlant.id)
+    showToast('🧹 已腾出当前花格，原植物已珍藏进你的情绪图鉴中，可种下新种子啦')
+  }
+
   const handleSendHarvestGlimmer = async () => {
     const text = glimmerDraft.trim()
     if (!text || sendingGlimmer || !selectedPlant) return
@@ -200,11 +226,16 @@ export default function Garden3DScene() {
         showToast(data.error || '微光未通过隐私审核，请换一句 6–60 字纯鼓励短句')
         return
       }
-      harvestPlant(selectedPlant.id)
-      addEnergy(15, '秘密花园')
+      const didHarvest = harvestPlant(selectedPlant.id)
+      const bonus = didHarvest ? 20 : 5
+      addEnergy(bonus, '秘密花园')
       setGlimmerDraft('')
       setHarvestModalOpen(false)
-      showToast('✨ 采摘成功！这朵盛放的 3D 植物已化作一缕微光送给陌生人（+15 烟火值）')
+      showToast(
+        didHarvest
+          ? '✨ 采摘并投递微光成功！收获能量并送出一份温暖（+20 烟火值）'
+          : '✨ 善意微光已漂流给同片区的陌生人（额外 +5 烟火值）'
+      )
     } catch {
       showToast('网络波动，稍后再试吧')
     } finally {
@@ -282,6 +313,13 @@ export default function Garden3DScene() {
             const stageIdx = Math.min(2, Number(selectedPlant.growthStage) || 0)
             const st = STAGE_INFO[stageIdx]
             const isFull = stageIdx >= 2
+            const isHarvested = Boolean(selectedPlant.harvested)
+            const harvestCount = Number(selectedPlant.harvestCount) || (isHarvested ? 1 : 0)
+
+            const statusBadge = isFull && isHarvested ? '🧺 已采摘' : st.badge
+            const statusHint = isFull && isHarvested
+              ? `本茬能量已收入囊中（累计收获 ${harvestCount} 次）· 可修剪再育一茬，或腾出花格保留图鉴`
+              : st.hint
 
             return (
               <>
@@ -294,11 +332,17 @@ export default function Garden3DScene() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="text-sm font-bold text-white truncate">{visual.name}</p>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/45 text-emerald-200">
-                        {st.badge}
+                      <span
+                        className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                          isFull && isHarvested
+                            ? 'bg-amber-500/20 border-amber-300/45 text-amber-200'
+                            : 'bg-emerald-500/25 border-emerald-400/45 text-emerald-200'
+                        }`}
+                      >
+                        {statusBadge}
                       </span>
                     </div>
-                    <p className="text-[11px] text-emerald-100/80 mt-0.5 leading-snug">{st.hint}</p>
+                    <p className="text-[11px] text-emerald-100/80 mt-0.5 leading-snug">{statusHint}</p>
                   </div>
                 </div>
 
@@ -320,30 +364,58 @@ export default function Garden3DScene() {
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
                     {!isFull ? (
-                      <button
-                        type="button"
-                        onClick={handleBreathWater}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-50 hover:bg-cyan-500/35 transition-colors"
-                      >
-                        <Droplets size={14} /> 4秒呼吸浇水（长大）
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleBreathWater}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-50 hover:bg-cyan-500/35 transition-colors"
+                        >
+                          <Droplets size={14} /> 4秒呼吸浇水（长大）
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSeedModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/55 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
+                        >
+                          <Plus size={14} /> 种下新情绪种子
+                        </button>
+                      </>
+                    ) : !isHarvested ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleQuickHarvest}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-amber-400/75 bg-amber-500/35 text-amber-50 hover:bg-amber-500/45 transition-colors shadow-[0_0_16px_rgba(251,191,36,0.25)]"
+                        >
+                          <Sparkles size={14} /> 一键采摘（+15⚡）
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHarvestModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-pink-400/55 bg-pink-500/20 text-pink-100 hover:bg-pink-500/35 transition-colors"
+                          title="可选：写一句鼓励短句随花漂流，额外多得 +5 烟火值"
+                        >
+                          <Heart size={14} /> 采摘并送微光（+20⚡）
+                        </button>
+                      </>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setHarvestModalOpen(true)}
-                        className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-amber-400/70 bg-amber-500/30 text-amber-50 hover:bg-amber-500/40 transition-colors"
-                      >
-                        <Heart size={14} /> 采摘金色微光（+15⚡）
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleRegrowPlant}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/60 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
+                        >
+                          <Sprout size={14} /> 修剪再育一茬
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleArchiveSlot}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-slate-400/45 bg-slate-700/45 text-slate-100 hover:bg-slate-600/55 transition-colors"
+                        >
+                          <RotateCcw size={13} /> 腾出花格（保留图鉴）
+                        </button>
+                      </>
                     )}
-
-                    <button
-                      type="button"
-                      onClick={() => setSeedModalOpen(true)}
-                      className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/55 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
-                    >
-                      <Plus size={14} /> 种下新情绪种子
-                    </button>
                   </div>
                 )}
               </>
@@ -430,24 +502,52 @@ export default function Garden3DScene() {
                 </button>
               </div>
               <p className="text-[11px] text-amber-100/75 leading-relaxed">
-                你的 3D 植物已经开花结果 ✨ 写一句 6–60 字不含个人隐私的纯鼓励短句，经 AI 脱敏审核后漂流给同片区的下一个人。
+                写一句 6–60 字不含个人隐私的纯鼓励短句送给同片区的陌生人，可额外多获得 +5 烟火值；如果不想写，也可以直接跳过收割！
               </p>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  '这棵树我也浇了好几次水才开花，别急，你也在慢慢变好！',
+                  '今天能撑到现在已经很棒啦，送你一朵刚采摘的小花。',
+                  '风会吹散疲惫，愿你今晚睡个安稳的好觉。',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setGlimmerDraft(preset)}
+                    className="text-[10px] text-left px-2 py-1 rounded-lg border border-amber-400/30 bg-amber-500/10 text-amber-100/85 hover:bg-amber-500/25 transition-colors"
+                  >
+                    ✨ {preset.slice(0, 18)}…
+                  </button>
+                ))}
+              </div>
               <input
                 type="text"
                 maxLength={60}
                 value={glimmerDraft}
                 onChange={e => setGlimmerDraft(e.target.value)}
-                placeholder="例：这棵树我也浇了好几次水才开花，别急，你也在慢慢变好！"
+                placeholder="或者自己写一句 6–60 字鼓励短句…"
                 className="cyber-input w-full rounded-xl p-3 text-xs"
               />
-              <button
-                type="button"
-                onClick={handleSendHarvestGlimmer}
-                disabled={sendingGlimmer || glimmerDraft.trim().length < 6}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-mono font-bold border border-amber-400/60 bg-amber-500/30 text-white hover:bg-amber-500/40 disabled:opacity-45 transition-colors"
-              >
-                <Send size={13} /> {sendingGlimmer ? 'AI 审核中…' : '匿名投递微光（+15 烟火值）'}
-              </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHarvestModalOpen(false)
+                    handleQuickHarvest()
+                  }}
+                  className="inline-flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-white/25 bg-white/10 text-white/90 hover:bg-white/20 transition-colors"
+                >
+                  不写了，直接采摘 (+15⚡)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSendHarvestGlimmer}
+                  disabled={sendingGlimmer || glimmerDraft.trim().length < 6}
+                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-amber-400/60 bg-amber-500/30 text-white hover:bg-amber-500/40 disabled:opacity-45 transition-colors"
+                >
+                  <Send size={13} /> {sendingGlimmer ? '审核中…' : '投递并采摘 (+20⚡)'}
+                </button>
+              </div>
             </div>
           </motion.div>
         )}

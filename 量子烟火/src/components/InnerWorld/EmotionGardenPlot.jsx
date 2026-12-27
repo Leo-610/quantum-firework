@@ -46,6 +46,8 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
   const plants = useEmotionStore(s => s.plants)
   const waterPlant = useEmotionStore(s => s.waterPlant)
   const harvestPlant = useEmotionStore(s => s.harvestPlant)
+  const regrowPlant = useEmotionStore(s => s.regrowPlant)
+  const archiveFromGarden = useEmotionStore(s => s.archiveFromGarden)
   const addEnergy = useEmotionStore(s => s.addEnergy)
   const mapInstance = useWorldStore(s => s.mapInstance)
   const setPanelOpen = useWorldStore(s => s.setPanelOpen)
@@ -58,8 +60,8 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
   const timerRef = useRef(null)
 
   const gardenMeta = getGardenMeta()
-  // 展示最近的 9 株植物填满 3×3 花圃
-  const gardenPlants = [...plants].slice(-9)
+  // 展示最近的 9 株未移出花圃的植物填满 3×3 花圃
+  const gardenPlants = plants.filter(p => !p.archivedFromGarden).slice(-9)
   const slots = Array.from({ length: 9 }, (_, i) => gardenPlants[i] || null)
   const activePlant = gardenPlants.find(p => p.id === selectedId) || gardenPlants[gardenPlants.length - 1] || null
 
@@ -124,11 +126,36 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
     }, 100)
   }
 
-  const handleHarvest = (plant) => {
-    if (!plant) return
-    harvestPlant(plant.id)
+  const handleQuickHarvest = (plant) => {
+    if (!plant || plant.harvested) return
+    const ok = harvestPlant(plant.id)
+    if (!ok) return
+    addEnergy(15, gardenMeta.title)
     const visual = resolvePlantVisual(plant.plantType)
-    onHarvestToHelper?.(`你在「${gardenMeta.title}」把一株「${visual.name}」养到了盛放，把这份消化后的松弛感酿成一句温暖微光送给下一位路过这里的人吧！`)
+    setToast(`🧺 采摘成功！「${visual.name}」的盛放能量已收入囊中（+15 烟火值）`)
+    setTimeout(() => setToast(null), 3800)
+  }
+
+  const handleHarvestWithGlimmer = (plant) => {
+    if (!plant) return
+    const ok = harvestPlant(plant.id)
+    if (ok) addEnergy(15, gardenMeta.title)
+    const visual = resolvePlantVisual(plant.plantType)
+    onHarvestToHelper?.(`你在「${gardenMeta.title}」把一株「${visual.name}」养到了盛放，顺手留一句温暖微光送给下一位路过这里的人吧！`)
+  }
+
+  const handleRegrow = (plant) => {
+    if (!plant) return
+    regrowPlant(plant.id)
+    setToast('🌿 已修剪枝叶，植物回到「含苞」期，再浇水 1 次即可二茬盛放')
+    setTimeout(() => setToast(null), 3500)
+  }
+
+  const handleArchive = (plant) => {
+    if (!plant) return
+    archiveFromGarden(plant.id)
+    setToast('🧹 已腾出该花格，原植物仍保存在你的情绪图鉴中')
+    setTimeout(() => setToast(null), 3500)
   }
 
   const bloomCount = gardenPlants.filter(p => (Number(p.growthStage) || 0) >= 2).length
@@ -197,8 +224,9 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
               }`}
             >
               <div className="w-full flex items-center justify-between text-[9px] font-mono px-0.5">
-                <span className="text-emerald-200/80">{stage.badge}</span>
-                {plant.harvested && <span title="已采摘微光">✨</span>}
+                <span className={stageIdx >= 2 && plant.harvested ? 'text-amber-200' : 'text-emerald-200/80'}>
+                  {stageIdx >= 2 && plant.harvested ? '🧺 已采摘' : stage.badge}
+                </span>
               </div>
               <img
                 src={getPlantStageImage(plant.plantType, stageIdx)}
@@ -256,16 +284,42 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
                       >
                         <Droplets size={13} /> 4 秒深呼吸浇水（长大一级 +5⚡）
                       </button>
+                    ) : !activePlant.harvested ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickHarvest(activePlant)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-mono font-semibold border border-amber-400/60 bg-amber-500/25 text-amber-100 hover:bg-amber-500/35 transition-colors touch-target"
+                        >
+                          <Sparkles size={12} /> 一键采摘（+15⚡）
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleHarvestWithGlimmer(activePlant)}
+                          className="shrink-0 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-lg text-[11px] font-mono border border-pink-400/40 bg-pink-500/15 text-pink-100 hover:bg-pink-500/25 transition-colors touch-target"
+                          title="可选：顺手写一句鼓励短句送给陌生人"
+                        >
+                          <Heart size={12} /> 送微光
+                        </button>
+                      </>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleHarvest(activePlant)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-mono border border-amber-400/50 bg-amber-500/20 text-amber-100 hover:bg-amber-500/30 transition-colors touch-target"
-                      >
-                        <Heart size={13} />
-                        <Sparkles size={12} />
-                        {activePlant.harvested ? '再次分享一缕微光（+15⚡）' : '采摘盛放微光 · 送给陌生人（+15⚡）'}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleRegrow(activePlant)}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-mono border border-emerald-400/45 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30 transition-colors touch-target"
+                        >
+                          <Sprout size={12} /> 修剪再育一茬
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleArchive(activePlant)}
+                          className="shrink-0 inline-flex items-center justify-center gap-1 py-2 px-2.5 rounded-lg text-[11px] font-mono border border-slate-400/35 bg-slate-700/40 text-slate-200 hover:bg-slate-600/50 transition-colors touch-target"
+                          title="从 3×3 花圃移出腾出空位，原植物仍保存在情绪图鉴中"
+                        >
+                          腾出花格
+                        </button>
+                      </>
                     )}
                   </div>
                 )}
