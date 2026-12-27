@@ -1,9 +1,8 @@
 /**
- * 量子烟火 · 精品级 3D 花圃与庭院建筑道具建模模块 v3
- * - 程序化 PBR 纹理与独立灰度凹凸贴图（石材、草编、原木、青草泥土过渡、垄沟耕土）
- * - 连续起伏垄沟花圃地床（圆角地形网格 + 顶点色 AO + 种植穴 + 田埂石木压边）
- * - 实例化细节层：土块、护根卵石、弯曲草叶、苔藓、育苗木标牌
- * - 双层错缝砌石围墙 + 砂浆缝 + 压顶石 + 四角雕花石墩 + 石缝青苔草簇
+ * 量子烟火 · 精品级 3D 花圃与庭院建筑道具建模模块 v3.1
+ * - 程序化 PBR 纹理与独立灰度凹凸贴图（石材、草编、原木、砂砾走道、深色耕作土）
+ * - 9 座独立抬高方形种植箱（中央培土丘 + 浅色砌框 + 角榫 + 白色小砾石/嫩芽/草簇/育苗木标牌）
+ * - 大块错缝砌石围墙 + 砂浆缝 + 压顶石 + 圆润角柱石球 + 石缝青苔草簇
  * - 田园木质藤蔓花架拱门（缠绕藤蔓 + 粉白蔷薇 + 垂坠暖光灯串）
  * - 精致草帽守护精灵雕像（草编纹理帽 + 8瓣立体向日葵 + 雕花金边底座）
  * - 飞檐翘角石灯笼、木质水桶与浇水壶道具、樱花/翠绿远景树、3D 飞舞蝴蝶
@@ -268,7 +267,7 @@ export function createStoneBumpTexture() {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// 1. 立体圆角隆起垄沟花圃地床（连续起伏地形 + 田埂围边 + 种植穴）
+// 1. 独立抬高式方形种植箱（中央培土丘 + 浅色砌框 + 砂砾走道）
 // ═══════════════════════════════════════════════════════════════════
 
 function createRoundedRectPath(w, h, r) {
@@ -313,31 +312,25 @@ function mapToRoundedSquare(u, v, half, radius) {
   return { x: x * half, z: z * half }
 }
 
-/** 连续垄沟高度场：3 条隆起耕垄 + 田埂压边 + 中心种植穴 + 确定性有机起伏 */
+/** 单株中央培土丘高度场：柔和圆锥土丘 + 边缘轻沉 + 确定性有机起伏（对齐参考图） */
 export function soilSurfaceHeight(x, z, slotIndex = 0) {
   const seed = slotIndex * 1.37
-  let h = 0.258
-  for (const rz of [-0.52, 0, 0.52]) {
-    const dz = z - rz
-    const taper = 1 - 0.24 * Math.pow(Math.min(1, Math.abs(x) / 0.92), 4)
-    h += 0.125 * taper * Math.exp(-(dz * dz) / (2 * 0.145 * 0.145))
-  }
-  const edgeDist = Math.min(0.92 - Math.abs(x), 0.92 - Math.abs(z))
-  const rim = Math.max(0, 1 - Math.max(0, edgeDist) / 0.14)
-  h += 0.032 * rim * rim
-  const rCenter = Math.hypot(x, z)
-  h -= 0.032 * Math.exp(-(rCenter * rCenter) / (2 * 0.11 * 0.11))
-  h += 0.012 * Math.exp(-Math.pow(rCenter - 0.17, 2) / (2 * 0.05 * 0.05))
-  h += 0.01 * Math.sin(x * 6.2 + seed) * Math.cos(z * 5.4 - seed * 0.7)
-  h += 0.005 * Math.sin((x + z) * 11.5 + seed * 2.1)
+  const r = Math.hypot(x, z)
+  let h = 0.285
+  // 中心培土小丘，与幼苗自带土丘自然融合
+  h += 0.085 * Math.exp(-(r * r) / (2 * 0.42 * 0.42))
+  const edgeDist = Math.min(0.82 - Math.abs(x), 0.82 - Math.abs(z))
+  h -= 0.025 * Math.max(0, 1 - Math.max(0, edgeDist) / 0.2)
+  h += 0.009 * Math.sin(x * 6.2 + seed) * Math.cos(z * 5.4 - seed * 0.7)
+  h += 0.004 * Math.sin((x + z) * 11.5 + seed * 2.1)
   return h
 }
 
-/** 生成带顶点色明暗的连续起伏耕地网格（替代原先 3 个生硬胶囊体） */
+/** 生成带顶点色明暗的连续土壤网格（中央土丘 + 微起伏） */
 function createFurrowTerrainGeometry(slotIndex, resolution) {
   const n = resolution
-  const half = 0.92
-  const radius = 0.22
+  const half = 0.82
+  const radius = 0.08
   const positions = []
   const uvs = []
   const colors = []
@@ -351,9 +344,9 @@ function createFurrowTerrainGeometry(slotIndex, resolution) {
       const y = soilSurfaceHeight(x, z, slotIndex)
       positions.push(x, y, z)
       uvs.push((x + half) / (2 * half), (z + half) / (2 * half))
-      const t = THREE.MathUtils.clamp((y - 0.245) / 0.155, 0, 1)
-      // 垄顶偏暖亮、沟底偏深暗，形成自然 AO 层次
-      colors.push(0.78 + t * 0.38, 0.72 + t * 0.4, 0.66 + t * 0.4)
+      const t = THREE.MathUtils.clamp((y - 0.25) / 0.13, 0, 1)
+      // 土丘顶部略暖亮、贴近围框处压暗，形成自然 AO
+      colors.push(0.76 + t * 0.36, 0.7 + t * 0.38, 0.64 + t * 0.38)
     }
   }
   for (let iz = 0; iz < n; iz++) {
@@ -374,18 +367,18 @@ function createFurrowTerrainGeometry(slotIndex, resolution) {
   return geo
 }
 
-/** 圆角矩形田埂压边（带中空孔洞的挤出石木框） */
+/** 独立抬高式种植箱浅色砌框（方正倒角、内空，9 座彼此留出砂砾走道） */
 function getCurbGeometry() {
   return cachedGeo('soil_curb', () => {
-    const shape = createRoundedRectShape(1.94, 1.94, 0.25)
-    shape.holes.push(createRoundedRectPath(1.76, 1.76, 0.17))
+    const shape = createRoundedRectShape(1.86, 1.86, 0.11)
+    shape.holes.push(createRoundedRectPath(1.64, 1.64, 0.06))
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.11,
+      depth: 0.16,
       bevelEnabled: true,
-      bevelThickness: 0.012,
-      bevelSize: 0.012,
+      bevelThickness: 0.016,
+      bevelSize: 0.014,
       bevelSegments: 2,
-      curveSegments: 8,
+      curveSegments: 4,
     })
     geo.rotateX(Math.PI / 2)
     return geo
@@ -399,11 +392,56 @@ function getCurbMaterial() {
     return new THREE.MeshStandardMaterial({
       map: tex,
       bumpMap: bump,
-      bumpScale: 0.02,
-      color: 0xc4b09a,
-      roughness: 0.86,
+      bumpScale: 0.018,
+      color: 0xd9cebc,
+      roughness: 0.82,
     })
   })
+}
+
+/** 砂砾走道程序化纹理（铺于 9 座种植箱之间与石墙内圈） */
+export function createGravelTexture() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 512
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#c8b89b'
+  ctx.fillRect(0, 0, 512, 512)
+  const rand = mulberry32(5201314)
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * 512
+    const y = rand() * 512
+    const r = 0.7 + rand() * 2.6
+    const v = Math.floor(150 + rand() * 85)
+    ctx.fillStyle = `rgba(${v},${v - 14},${v - 34},${0.25 + rand() * 0.4})`
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(3, 3)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
+/** 9 座种植箱之间的砂砾走道底板 */
+export function buildGravelInfill(borderHalf, gravelTex) {
+  const size = borderHalf * 2 - 0.28
+  const mat = cachedMat(`gravel_${gravelTex.uuid}`, () => new THREE.MeshStandardMaterial({
+    map: gravelTex,
+    bumpMap: gravelTex,
+    bumpScale: 0.025,
+    roughness: 0.95,
+  }))
+  const mesh = new THREE.Mesh(
+    cachedGeo(`gravel_plane_${size.toFixed(2)}`, () => new THREE.PlaneGeometry(size, size)),
+    mat
+  )
+  mesh.rotation.x = -Math.PI / 2
+  mesh.position.y = 0.05
+  mesh.receiveShadow = true
+  return mesh
 }
 
 /** 单株弯曲草叶（三三角面弧形带，双面渲染） */
@@ -458,7 +496,7 @@ function createSeedTagTexture() {
   return tex
 }
 
-/** 9 块花圃地床共享的精细化细节层（土块、卵石、草簇、苔藓、育苗木标牌），仅 6 个 draw call */
+/** 9 座种植箱共享的精细化细节层（白色小砾石、嫩芽、土块、草簇、角榫、育苗木标牌、走道碎石） */
 export function buildSoilDetailsInstanced(plotPositions, options = {}) {
   const g = new THREE.Group()
   const high = options.detailLevel !== 'low'
@@ -467,43 +505,61 @@ export function buildSoilDetailsInstanced(plotPositions, options = {}) {
   const color = new THREE.Color()
 
   const clods = []
-  const pebbles = []
+  const whitePebbles = []
+  const sprouts = []
   const blades = []
   const mosses = []
   const tags = []
+  const cornerCaps = []
+  const channelGravel = []
+  const corners = [[-0.84, -0.84], [0.84, -0.84], [-0.84, 0.84], [0.84, 0.84]]
 
   for (const { x: px, z: pz, slotIndex } of plotPositions) {
-    const clodCount = high ? 16 : 6
+    const clodCount = high ? 12 : 5
     for (let i = 0; i < clodCount; i++) {
-      const lx = (rand() - 0.5) * 1.56
-      const lz = (rand() - 0.5) * 1.56
-      clods.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex) - 0.008, z: pz + lz, s: 0.65 + rand() * 0.95, r: rand() * 6.28, tone: rand() })
+      const lx = (rand() - 0.5) * 1.42
+      const lz = (rand() - 0.5) * 1.42
+      clods.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex) - 0.008, z: pz + lz, s: 0.55 + rand() * 0.85, r: rand() * 6.28, tone: rand() })
     }
-    // 种植穴周围一圈护根小卵石 + 零散石砾
-    const ringCount = high ? 8 : 4
-    for (let i = 0; i < ringCount; i++) {
-      const a = (Math.PI * 2 * i) / ringCount + slotIndex * 0.31
-      const rad = 0.16 + (rand() - 0.5) * 0.04
+    // 参考图特征：深褐土壤上散落大量浅白小砾石
+    const pebbleCount = high ? 22 : 9
+    for (let i = 0; i < pebbleCount; i++) {
+      const a = rand() * Math.PI * 2
+      const rad = 0.2 + Math.sqrt(rand()) * 0.58
       const lx = Math.cos(a) * rad
       const lz = Math.sin(a) * rad
-      pebbles.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex) - 0.004, z: pz + lz, s: 0.7 + rand() * 0.55, r: rand() * 6.28, tone: rand() })
+      whitePebbles.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex) - 0.002, z: pz + lz, s: 0.55 + rand() * 0.7, r: rand() * 6.28, tone: rand() })
     }
-    // 田埂四角草簇与苔藓
-    const corners = [[-0.78, -0.78], [0.78, -0.78], [-0.78, 0.78], [0.78, 0.78]]
+    // 土壤里零星冒出的小绿芽
+    const sproutCount = high ? 4 : 2
+    for (let i = 0; i < sproutCount; i++) {
+      const a = rand() * Math.PI * 2
+      const rad = 0.42 + rand() * 0.32
+      const lx = Math.cos(a) * rad
+      const lz = Math.sin(a) * rad
+      sprouts.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex), z: pz + lz, s: 0.5 + rand() * 0.35, r: rand() * 6.28, tone: rand() })
+    }
     for (let ci = 0; ci < corners.length; ci++) {
       const [cx, cz] = corners[ci]
+      cornerCaps.push({ x: px + cx, z: pz + cz, tone: rand() })
       if (high) {
-        for (let b = 0; b < 3; b++) {
-          const lx = cx + (rand() - 0.5) * 0.14
-          const lz = cz + (rand() - 0.5) * 0.14
-          blades.push({ x: px + lx, y: soilSurfaceHeight(lx, lz, slotIndex) - 0.01, z: pz + lz, s: 0.6 + rand() * 0.6, r: rand() * 6.28, tilt: (rand() - 0.5) * 0.45, tone: rand() })
+        for (let b = 0; b < 2; b++) {
+          const lx = cx + (rand() - 0.5) * 0.12
+          const lz = cz + (rand() - 0.5) * 0.12
+          blades.push({ x: px + lx, y: 0.26, z: pz + lz, s: 0.5 + rand() * 0.45, r: rand() * 6.28, tilt: (rand() - 0.5) * 0.4, tone: rand() })
         }
       }
       if (ci % 2 === 0) {
-        mosses.push({ x: px + cx * 0.92, y: 0.32, z: pz + cz * 0.92, s: 0.7 + rand() * 0.5, r: rand() * 6.28, tone: rand() })
+        mosses.push({ x: px + cx * 0.96, y: 0.22, z: pz + cz * 0.96, s: 0.55 + rand() * 0.35, r: rand() * 6.28, tone: rand() })
       }
     }
-    tags.push({ x: px + 0.74, z: pz + 0.74, r: -0.35 + (slotIndex % 3) * 0.12 })
+    tags.push({ x: px + 0.68, z: pz + 0.68, r: -0.4 + (slotIndex % 3) * 0.14 })
+    // 相邻种植箱之间砂砾走道上的碎石
+    if (high) {
+      for (let i = 0; i < 6; i++) {
+        channelGravel.push({ x: px + (rand() - 0.5) * 2.06, y: 0.065, z: pz + (rand() - 0.5) * 2.06, s: 0.6 + rand() * 0.8, r: rand() * 6.28, tone: rand() })
+      }
+    }
   }
 
   const addInstances = (geo, mat, list, apply, shadows = true) => {
@@ -525,22 +581,32 @@ export function buildSoilDetailsInstanced(plotPositions, options = {}) {
   const clodMat = cachedMat('soil_clod', () => new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.96, flatShading: true,
   }))
-  addInstances(cachedGeo('soil_clod_geo', () => new THREE.DodecahedronGeometry(0.048, 0)), clodMat, clods, (d, c, it) => {
+  addInstances(cachedGeo('soil_clod_geo', () => new THREE.DodecahedronGeometry(0.045, 0)), clodMat, clods, (d, c, it) => {
     d.position.set(it.x, it.y, it.z)
     d.rotation.set(it.r * 0.4, it.r, it.r * 0.25)
-    d.scale.set(it.s * 1.15, it.s * 0.62, it.s)
-    c.setRGB(0.42 + it.tone * 0.2, 0.27 + it.tone * 0.14, 0.15 + it.tone * 0.09)
+    d.scale.set(it.s * 1.15, it.s * 0.55, it.s)
+    c.setRGB(0.32 + it.tone * 0.16, 0.2 + it.tone * 0.11, 0.11 + it.tone * 0.07)
   })
 
   const pebbleMat = cachedMat('soil_pebble', () => new THREE.MeshStandardMaterial({
-    color: 0xffffff, roughness: 0.74, flatShading: true,
+    color: 0xffffff, roughness: 0.72, flatShading: true,
   }))
-  addInstances(cachedGeo('soil_pebble_geo', () => new THREE.IcosahedronGeometry(0.034, 0)), pebbleMat, pebbles, (d, c, it) => {
+  addInstances(cachedGeo('soil_pebble_geo', () => new THREE.IcosahedronGeometry(0.028, 0)), pebbleMat, [...whitePebbles, ...channelGravel], (d, c, it) => {
     d.position.set(it.x, it.y, it.z)
     d.rotation.set(it.r, it.r * 0.7, it.r * 0.3)
-    d.scale.set(it.s * 1.2, it.s * 0.58, it.s * 0.9)
-    c.setRGB(0.58 + it.tone * 0.22, 0.55 + it.tone * 0.2, 0.48 + it.tone * 0.18)
+    d.scale.set(it.s * 1.15, it.s * 0.55, it.s * 0.9)
+    c.setRGB(0.78 + it.tone * 0.18, 0.75 + it.tone * 0.16, 0.68 + it.tone * 0.15)
   })
+
+  const sproutMat = cachedMat('soil_sprout', () => new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.5, side: THREE.DoubleSide,
+  }))
+  addInstances(getGrassBladeGeometry(), sproutMat, sprouts, (d, c, it) => {
+    d.position.set(it.x, it.y, it.z)
+    d.rotation.set(0.3, it.r, 0.25)
+    d.scale.set(it.s * 1.3, it.s * 0.75, it.s * 1.3)
+    c.setRGB(0.22 + it.tone * 0.14, 0.56 + it.tone * 0.2, 0.12 + it.tone * 0.09)
+  }, false)
 
   const bladeMat = cachedMat('soil_blade', () => new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide,
@@ -555,19 +621,29 @@ export function buildSoilDetailsInstanced(plotPositions, options = {}) {
   const mossMat = cachedMat('soil_moss', () => new THREE.MeshStandardMaterial({
     color: 0xffffff, roughness: 0.9, flatShading: true,
   }))
-  addInstances(cachedGeo('soil_moss_geo', () => new THREE.DodecahedronGeometry(0.085, 0)), mossMat, mosses, (d, c, it) => {
+  addInstances(cachedGeo('soil_moss_geo', () => new THREE.DodecahedronGeometry(0.08, 0)), mossMat, mosses, (d, c, it) => {
     d.position.set(it.x, it.y, it.z)
     d.rotation.set(0, it.r, 0)
-    d.scale.set(it.s * 1.25, it.s * 0.42, it.s)
+    d.scale.set(it.s * 1.25, it.s * 0.4, it.s)
     c.setRGB(0.22 + it.tone * 0.1, 0.38 + it.tone * 0.14, 0.08 + it.tone * 0.06)
   }, false)
 
-  const stakeMat = cachedMat('soil_tag_stake', () => new THREE.MeshStandardMaterial({
-    color: 0x92400e, roughness: 0.85,
+  const cornerCapMat = cachedMat('soil_corner_cap', () => new THREE.MeshStandardMaterial({
+    color: 0xffffff, roughness: 0.8, flatShading: true,
   }))
-  addInstances(cachedGeo('soil_tag_stake_geo', () => new THREE.CylinderGeometry(0.016, 0.019, 0.24, 6)), stakeMat, tags, (d, _c, it) => {
-    d.position.set(it.x, 0.38, it.z)
-    d.rotation.set(0, it.r, -0.1)
+  addInstances(cachedGeo('soil_corner_cap_geo', () => new THREE.BoxGeometry(0.16, 0.03, 0.16)), cornerCapMat, cornerCaps, (d, c, it) => {
+    d.position.set(it.x, 0.405, it.z)
+    d.rotation.set(0, 0, 0)
+    d.scale.setScalar(1)
+    c.setRGB(0.84 + it.tone * 0.1, 0.79 + it.tone * 0.1, 0.7 + it.tone * 0.1)
+  })
+
+  const stakeMat = cachedMat('soil_tag_stake', () => new THREE.MeshStandardMaterial({
+    color: 0xa16207, roughness: 0.85,
+  }))
+  addInstances(cachedGeo('soil_tag_stake_geo', () => new THREE.CylinderGeometry(0.012, 0.014, 0.18, 6)), stakeMat, tags, (d, _c, it) => {
+    d.position.set(it.x, 0.42, it.z)
+    d.rotation.set(0, it.r, -0.08)
     d.scale.setScalar(1)
   })
 
@@ -575,8 +651,8 @@ export function buildSoilDetailsInstanced(plotPositions, options = {}) {
   const plaqueMat = cachedMat('soil_tag_plaque', () => new THREE.MeshStandardMaterial({
     map: tagTex, roughness: 0.72, side: THREE.DoubleSide,
   }))
-  addInstances(cachedGeo('soil_tag_plaque_geo', () => new THREE.PlaneGeometry(0.17, 0.12)), plaqueMat, tags, (d, _c, it) => {
-    d.position.set(it.x - 0.01, 0.47, it.z - 0.02)
+  addInstances(cachedGeo('soil_tag_plaque_geo', () => new THREE.PlaneGeometry(0.14, 0.1)), plaqueMat, tags, (d, _c, it) => {
+    d.position.set(it.x - 0.01, 0.49, it.z - 0.02)
     d.rotation.set(-0.12, it.r + 0.45, -0.06)
     d.scale.setScalar(1)
   })
@@ -594,41 +670,41 @@ export function buildDetailedSoilPlot(soilTex, slotIndex, options = {}) {
     map: soilTex,
     bumpMap: bumpTex,
     bumpScale: 0.04,
-    color: 0xa67349,
-    roughness: 0.93,
+    color: 0x6f4529,
+    roughness: 0.95,
   }))
   const terrainMat = cachedMat(`soil_terrain_${soilTex.uuid}`, () => new THREE.MeshStandardMaterial({
     map: soilTex,
     bumpMap: bumpTex,
     bumpScale: 0.055,
     vertexColors: true,
-    roughness: 0.95,
+    roughness: 0.96,
   }))
 
-  // 底部圆角肥沃土台（共享几何 + 柔和倒角）
+  // 种植箱深色土体基座（共享几何 + 柔和倒角）
   const baseGeo = cachedGeo('soil_base_geo', () => {
-    const s = createRoundedRectShape(1.90, 1.90, 0.24)
+    const s = createRoundedRectShape(1.74, 1.74, 0.08)
     const geo = new THREE.ExtrudeGeometry(s, {
-      depth: 0.14,
+      depth: 0.19,
       bevelEnabled: true,
-      bevelThickness: 0.045,
-      bevelSize: 0.045,
-      bevelSegments: 3,
-      curveSegments: 8,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 2,
+      curveSegments: 4,
     })
     geo.rotateX(Math.PI / 2)
     return geo
   })
   const baseMesh = new THREE.Mesh(baseGeo, soilMat)
-  baseMesh.position.y = 0.21
+  baseMesh.position.y = 0.24
   baseMesh.receiveShadow = true
   baseMesh.castShadow = true
   baseMesh.userData.slotIndex = slotIndex
   g.add(baseMesh)
 
-  // 连续圆角垄沟地形网格（垄顶隆起、沟底压暗、中心种植穴）
+  // 中央培土丘连续网格
   const terrainGeo = cachedGeo(`soil_terrain_${slotIndex}_${high ? 'hi' : 'lo'}`, () =>
-    createFurrowTerrainGeometry(slotIndex, high ? 26 : 14)
+    createFurrowTerrainGeometry(slotIndex, high ? 24 : 12)
   )
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat)
   terrainMesh.receiveShadow = true
@@ -636,9 +712,9 @@ export function buildDetailedSoilPlot(soilTex, slotIndex, options = {}) {
   terrainMesh.userData.slotIndex = slotIndex
   g.add(terrainMesh)
 
-  // 田埂石木压边（收住土台边缘，消除生硬接缝）
+  // 抬高式浅色方形种植箱围框
   const curb = new THREE.Mesh(getCurbGeometry(), getCurbMaterial())
-  curb.position.y = 0.355
+  curb.position.y = 0.39
   curb.receiveShadow = true
   curb.castShadow = true
   curb.userData.slotIndex = slotIndex
@@ -648,39 +724,39 @@ export function buildDetailedSoilPlot(soilTex, slotIndex, options = {}) {
 }
 
 // ═══════════════════════════════════════════════════════════════════
-// 2. 双层错缝砌石矮墙 + 压顶石 + 雕花角柱 + 石缝青苔草簇（InstancedMesh 优化）
+// 2. 大块错缝砌石矮墙 + 压顶石 + 圆润角柱石球 + 石缝青苔草簇（InstancedMesh 优化）
 // ═══════════════════════════════════════════════════════════════════
 
 function getUnitBrickGeometry() {
   return cachedGeo('border_brick_unit', () => {
-    const shape = createRoundedRectShape(1, 0.34, 0.055)
+    const shape = createRoundedRectShape(1, 0.42, 0.045)
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.19,
+      depth: 0.2,
       bevelEnabled: true,
-      bevelThickness: 0.024,
-      bevelSize: 0.022,
+      bevelThickness: 0.022,
+      bevelSize: 0.02,
       bevelSegments: 2,
-      curveSegments: 5,
+      curveSegments: 4,
     })
     geo.rotateX(Math.PI / 2)
-    geo.translate(0, 0.095, 0)
+    geo.translate(0, 0.1, 0)
     return geo
   })
 }
 
 function getCopingGeometry() {
   return cachedGeo('border_coping_unit', () => {
-    const shape = createRoundedRectShape(1, 0.44, 0.06)
+    const shape = createRoundedRectShape(1, 0.48, 0.05)
     const geo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.062,
+      depth: 0.068,
       bevelEnabled: true,
       bevelThickness: 0.014,
       bevelSize: 0.014,
       bevelSegments: 2,
-      curveSegments: 5,
+      curveSegments: 4,
     })
     geo.rotateX(Math.PI / 2)
-    geo.translate(0, 0.031, 0)
+    geo.translate(0, 0.034, 0)
     return geo
   })
 }
@@ -720,43 +796,43 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
     color: 0xffffff, roughness: 0.68, side: THREE.DoubleSide,
   }))
 
-  const palette = [0xd6d3cd, 0xe2dfd8, 0xcac6be, 0xd9d5cc]
+  const palette = [0xd2cec4, 0xddd8cd, 0xc7c2b7, 0xd8d2c6]
   const span = borderHalf * 2
   const dummy = new THREE.Object3D()
   const color = new THREE.Color()
   const rand = mulberry32(3842026)
 
-  // 连续砂浆缝底环（让砖缝呈现真实灰缝，而非透空黑缝）
+  // 连续砂浆缝底环（大块砌石之间的浅灰缝）
   const mortarRing = cachedGeo(`border_mortar_${borderHalf.toFixed(2)}`, () => {
-    const shape = createRoundedRectShape(span + 0.27, span + 0.27, 0.2)
-    shape.holes.push(createRoundedRectPath(span - 0.27, span - 0.27, 0.14))
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false, curveSegments: 6 })
+    const shape = createRoundedRectShape(span + 0.34, span + 0.34, 0.2)
+    shape.holes.push(createRoundedRectPath(span - 0.34, span - 0.34, 0.14))
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: false, curveSegments: 6 })
     geo.rotateX(Math.PI / 2)
-    geo.translate(0, 0.3, 0)
+    geo.translate(0, 0.4, 0)
     return geo
   })
   const mortarMesh = new THREE.Mesh(mortarRing, mortarMat)
   mortarMesh.receiveShadow = true
   g.add(mortarMesh)
 
-  // 双层错缝（running bond）砌石：全部合并为 1 个 InstancedMesh
+  // 大块错缝（running bond）砌石：全部合并为 1 个 InstancedMesh
   const bricks = []
-  const brickCount = 9
+  const brickCount = 6
   const step = span / brickCount
   const courses = [
     { y: 0.11, offset: 0, count: brickCount },
-    { y: 0.305, offset: 0.5, count: brickCount },
+    { y: 0.32, offset: 0.5, count: brickCount },
   ]
   for (const course of courses) {
     for (let side = 0; side < 4; side++) {
       for (let i = -1; i <= course.count; i++) {
         const t0 = -borderHalf + (i + course.offset) * step
-        const t1 = Math.min(borderHalf, t0 + step - 0.042)
+        const t1 = Math.min(borderHalf, t0 + step - 0.032)
         const a = Math.max(-borderHalf, t0)
         const len = t1 - a
-        if (len < 0.14) continue
+        if (len < 0.18) continue
         const center = a + len / 2
-        const jitterY = course.y + (rand() - 0.5) * 0.008
+        const jitterY = course.y + (rand() - 0.5) * 0.006
         const tone = palette[(i + side + Math.round(course.offset)) & 3]
         bricks.push({ center, y: jitterY, side, len, tone, rot: side < 2 ? 0 : Math.PI / 2 })
       }
@@ -782,12 +858,12 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
 
   // 顶部压顶石（略微出挑，形成清晰水平阴影线）
   const copings = []
-  const capCount = 9
+  const capCount = 6
   const capStep = span / capCount
   for (let side = 0; side < 4; side++) {
     for (let i = 0; i < capCount; i++) {
       const offset = -borderHalf + (i + 0.5) * capStep
-      copings.push({ offset, side, len: capStep - 0.035, y: 0.395 + (rand() - 0.5) * 0.006, tone: palette[(i + side + 1) & 3] })
+      copings.push({ offset, side, len: capStep - 0.03, y: 0.445 + (rand() - 0.5) * 0.005, tone: palette[(i + side + 1) & 3] })
     }
   }
   const copingMesh = new THREE.InstancedMesh(getCopingGeometry(), copingMat, copings.length)
@@ -808,17 +884,17 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
   copingMesh.receiveShadow = true
   g.add(copingMesh)
 
-  // 四角雕花石柱墩（阶梯方座 + 八棱柱身 + 雕花环 + 圆润石球顶）
+  // 四角圆润矮石墩 + 大圆石球顶（对齐参考图）
   const pillarBaseGeo = cachedGeo('pillar_base', () => {
-    const s = createRoundedRectShape(0.58, 0.58, 0.09)
+    const s = createRoundedRectShape(0.64, 0.64, 0.1)
     const geo = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2 })
     geo.rotateX(Math.PI / 2)
     geo.translate(0, 0.1, 0)
     return geo
   })
-  const shaftGeo = cachedGeo('pillar_shaft', () => new THREE.CylinderGeometry(0.23, 0.27, 0.46, 8))
-  const collarGeo = cachedGeo('pillar_collar', () => new THREE.TorusGeometry(0.245, 0.032, 8, 16))
-  const finialGeo = cachedGeo('pillar_finial', () => new THREE.SphereGeometry(0.19, 14, 10))
+  const shaftGeo = cachedGeo('pillar_shaft', () => new THREE.CylinderGeometry(0.26, 0.3, 0.38, 14))
+  const collarGeo = cachedGeo('pillar_collar', () => new THREE.TorusGeometry(0.265, 0.028, 8, 18))
+  const finialGeo = cachedGeo('pillar_finial', () => new THREE.SphereGeometry(0.25, 16, 12))
 
   for (const [cx, cz] of [
     [-borderHalf, -borderHalf],
@@ -833,19 +909,19 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
     g.add(base)
 
     const col = new THREE.Mesh(shaftGeo, pillarMat)
-    col.position.set(cx, 0.31, cz)
+    col.position.set(cx, 0.3, cz)
     col.castShadow = true
     col.receiveShadow = true
     g.add(col)
 
     const collar = new THREE.Mesh(collarGeo, pillarMat)
     collar.rotation.x = Math.PI / 2
-    collar.position.set(cx, 0.54, cz)
+    collar.position.set(cx, 0.49, cz)
     g.add(collar)
 
     const cap = new THREE.Mesh(finialGeo, pillarMat)
-    cap.scale.set(1.15, 0.65, 1.15)
-    cap.position.set(cx, 0.6, cz)
+    cap.scale.set(1, 0.92, 1)
+    cap.position.set(cx, 0.65, cz)
     cap.castShadow = true
     g.add(cap)
 
@@ -854,7 +930,7 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
       const a = m * 2.1 + cx
       const moss = new THREE.Mesh(cachedGeo('pillar_moss', () => new THREE.DodecahedronGeometry(0.11, 0)), mossMat)
       moss.scale.set(1.2, 0.6, 1.2)
-      moss.position.set(cx + Math.cos(a) * 0.32, 0.06, cz + Math.sin(a) * 0.32)
+      moss.position.set(cx + Math.cos(a) * 0.38, 0.06, cz + Math.sin(a) * 0.38)
       g.add(moss)
     }
   }
@@ -866,7 +942,7 @@ export function buildDetailedStoneBorder(borderHalf, stoneTex, options = {}) {
     for (let side = 0; side < 4; side++) {
       for (let i = 0; i < 12; i++) {
         const offset = -borderHalf + (i + 0.5) * (span / 12) + (rand() - 0.5) * 0.08
-        const outward = 0.19 + rand() * 0.07
+        const outward = 0.25 + rand() * 0.08
         const sign = i % 2 === 0 ? 1 : -1
         let mx = 0
         let mz = 0
@@ -1416,46 +1492,81 @@ export function buildDetailedWoodenFence(length = 5.6, posts = 5, woodTex) {
 
 export function buildScenicTree(scale = 1, sakura = false, woodTex) {
   const g = new THREE.Group()
+  const barkMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    color: sakura ? 0x6b3e26 : 0x5c361c,
+    roughness: 0.9,
+  })
+
+  // 根部扩宽 + 优雅弯曲主干
+  const rootFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 0.5, 10), barkMat)
+  rootFlare.position.y = 0.24
+  rootFlare.castShadow = true
+  g.add(rootFlare)
+
   const trunkCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(-0.08, 0.85, 0.06),
-    new THREE.Vector3(0.05, 1.7, -0.04),
+    new THREE.Vector3(0, 0.2, 0),
+    new THREE.Vector3(-0.08, 0.95, 0.05),
+    new THREE.Vector3(0.04, 1.85, -0.04),
   ])
-  const trunk = new THREE.Mesh(
-    new THREE.TubeGeometry(trunkCurve, 12, 0.2, 10, false),
-    new THREE.MeshStandardMaterial({ map: woodTex, color: 0x6b3b18, roughness: 0.9 })
-  )
+  const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.2, 10, false), barkMat)
   trunk.castShadow = true
   g.add(trunk)
 
-  const palette = sakura
-    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xfff1f2]
-    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80]
-
-  const balls = [
-    [0, 2.2, 0, 0.98],
-    [0.68, 1.75, 0.34, 0.72],
-    [-0.64, 1.82, 0.28, 0.74],
-    [0.18, 1.8, -0.68, 0.7],
-    [-0.36, 1.9, -0.52, 0.64],
-    [0.34, 2.55, 0.24, 0.6],
-    [-0.3, 2.52, -0.22, 0.58],
-    [0, 2.86, 0, 0.5],
+  // 3 根自然外展分枝
+  const branches = [
+    [new THREE.Vector3(0, 1.45, 0), new THREE.Vector3(0.55, 1.95, 0.28)],
+    [new THREE.Vector3(0, 1.5, 0), new THREE.Vector3(-0.58, 2.02, 0.2)],
+    [new THREE.Vector3(0, 1.55, 0), new THREE.Vector3(0.1, 2.05, -0.55)],
   ]
-  balls.forEach(([x, y, z, r], i) => {
+  for (const [p0, p1] of branches) {
+    const bGeo = new THREE.TubeGeometry(new THREE.LineCurve3(p0, p1), 6, 0.095, 7, false)
+    const bMesh = new THREE.Mesh(bGeo, barkMat)
+    bMesh.castShadow = true
+    g.add(bMesh)
+  }
+
+  // 18 团大小错落、深浅层次渐变的蓬松花团/叶团（还原概念图饱满蓬松树冠）
+  const palette = sakura
+    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xffe4ef, 0xfecdd3]
+    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80, 0x166534]
+
+  const puffs = [
+    [0, 2.35, 0, 0.96],
+    [0.72, 1.95, 0.36, 0.74],
+    [-0.72, 2.02, 0.3, 0.76],
+    [0.2, 1.96, -0.74, 0.72],
+    [-0.44, 2.05, -0.58, 0.68],
+    [0.64, 2.1, -0.44, 0.66],
+    [-0.22, 1.88, 0.72, 0.68],
+    [0.32, 1.85, 0.68, 0.64],
+    [0.52, 2.58, 0.28, 0.64],
+    [-0.48, 2.6, 0.22, 0.64],
+    [0.18, 2.62, -0.48, 0.62],
+    [-0.36, 2.64, -0.34, 0.58],
+    [0.88, 2.25, -0.05, 0.56],
+    [-0.86, 2.28, -0.08, 0.56],
+    [0.05, 2.98, 0.14, 0.58],
+    [-0.18, 2.95, -0.18, 0.54],
+    [0.24, 2.92, -0.12, 0.52],
+    [0, 3.22, 0, 0.44],
+  ]
+  puffs.forEach(([x, y, z, r], i) => {
     const m = new THREE.Mesh(
       new THREE.DodecahedronGeometry(r, 2),
       new THREE.MeshStandardMaterial({
         color: palette[i % palette.length],
-        emissive: sakura ? 0x9d174d : 0x064e3b,
-        emissiveIntensity: sakura ? 0.14 : 0.08,
+        emissive: sakura ? 0xbe185d : 0x064e3b,
+        emissiveIntensity: sakura ? 0.15 : 0.08,
         roughness: 0.72,
       })
     )
     m.position.set(x, y, z)
     m.castShadow = true
+    m.receiveShadow = true
     g.add(m)
   })
+
   g.scale.setScalar(scale)
   return g
 }

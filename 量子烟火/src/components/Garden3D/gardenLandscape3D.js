@@ -206,26 +206,45 @@ export function buildGardenCottage(woodTex, stoneTex) {
     }
   }
 
-  // 人字红瓦坡屋顶（三角柱 ExtrudeGeometry）
+  // 人字红瓦坡屋顶 + 立体波浪红陶瓦楞条
   const roofShape = new THREE.Shape()
-  roofShape.moveTo(-2.05, 0)
-  roofShape.lineTo(0, 1.45)
-  roofShape.lineTo(2.05, 0)
-  roofShape.lineTo(1.82, -0.1)
-  roofShape.lineTo(0, 1.18)
-  roofShape.lineTo(-1.82, -0.1)
+  roofShape.moveTo(-2.12, 0)
+  roofShape.lineTo(0, 1.5)
+  roofShape.lineTo(2.12, 0)
+  roofShape.lineTo(1.88, -0.1)
+  roofShape.lineTo(0, 1.22)
+  roofShape.lineTo(-1.88, -0.1)
   roofShape.closePath()
-  const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 3.1, bevelEnabled: false })
-  roofGeo.translate(0, 0, -1.55)
+  const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 3.16, bevelEnabled: false })
+  roofGeo.translate(0, 0, -1.58)
   const roof = new THREE.Mesh(roofGeo, roofMat)
   roof.position.y = 2.38
   roof.castShadow = true
   g.add(roof)
 
-  // 山墙三角填充
+  // 两侧斜坡立体红陶瓦楞条
+  const tileRibMat = new THREE.MeshStandardMaterial({ color: 0xb43409, roughness: 0.65 })
+  for (const side of [-1, 1]) {
+    for (let t = 0; t < 5; t++) {
+      const u = (t + 0.5) / 5
+      const rx = side * u * 1.92
+      const ry = 2.38 + (1 - u) * 1.48 + 0.05
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.18, 8), tileRibMat)
+      rib.rotation.x = Math.PI / 2
+      rib.position.set(rx, ry, 0)
+      rib.castShadow = true
+      g.add(rib)
+    }
+  }
+  const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.22, 8), tileRibMat)
+  ridgeCap.rotation.x = Math.PI / 2
+  ridgeCap.position.set(0, 3.9, 0)
+  g.add(ridgeCap)
+
+  // 山墙三角填充 + 正面欧式人字深木桁架
   const gableShape = new THREE.Shape()
   gableShape.moveTo(-1.55, 0)
-  gableShape.lineTo(0, 1.14)
+  gableShape.lineTo(0, 1.18)
   gableShape.lineTo(1.55, 0)
   gableShape.closePath()
   const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 2.5, bevelEnabled: false })
@@ -234,11 +253,48 @@ export function buildGardenCottage(woodTex, stoneTex) {
   gable.position.y = 2.4
   g.add(gable)
 
-  // 砖砌小烟囱
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.1, 0.42), stoneMat)
-  chimney.position.set(0.92, 3.25, -0.45)
+  const hBeam = new THREE.Mesh(new THREE.BoxGeometry(3.16, 0.14, 0.12), woodMat)
+  hBeam.position.set(0, 2.42, 1.26)
+  g.add(hBeam)
+  const vBeam = new THREE.Mesh(new THREE.BoxGeometry(0.13, 1.12, 0.12), woodMat)
+  vBeam.position.set(0, 2.96, 1.26)
+  g.add(vBeam)
+  for (const dir of [-1, 1]) {
+    const diag = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.92, 0.11), woodMat)
+    diag.position.set(dir * 0.42, 2.74, 1.26)
+    diag.rotation.z = dir * 0.62
+    g.add(diag)
+  }
+
+  // 砖砌小烟囱 + 5 团缓缓上升的乳白色袅袅炊烟
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.44, 1.15, 0.44), stoneMat)
+  chimney.position.set(0.92, 3.28, -0.45)
   chimney.castShadow = true
   g.add(chimney)
+
+  const smokePuffs = []
+  const smokeMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 1,
+    transparent: true,
+    opacity: 0.56,
+  })
+  for (let i = 0; i < 5; i++) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.12 + i * 0.04, 10, 8), smokeMat)
+    puff.position.set(0.92 + i * 0.06, 4.0 + i * 0.34, -0.45)
+    puff.userData = { baseY: 3.95, offset: i / 5 }
+    g.add(puff)
+    smokePuffs.push(puff)
+  }
+
+  // 门前 3 块圆润入户小石板
+  for (let i = 0; i < 3; i++) {
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 7), stoneMat)
+    st.scale.set(1.15, 1, 0.85)
+    st.position.set(-0.55 + (i % 2 === 0 ? -0.1 : 0.12), 0.03, 1.85 + i * 0.62)
+    st.receiveShadow = true
+    g.add(st)
+  }
 
   // 圆拱木门
   const door = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.32, 0.08), woodMat)
@@ -269,7 +325,7 @@ export function buildGardenCottage(woodTex, stoneTex) {
     g.add(fl)
   }
 
-  return { group: g, windowMat }
+  return { group: g, windowMat, smokePuffs }
 }
 
 /** 4. 石墙外围绣球花 & 薰衣草灌木花带（柔和衔接石墙与草坪） */
@@ -377,4 +433,108 @@ export function buildWildflowerClusters(count = 34) {
   }
 
   return g
+}
+
+/** 6. 九宫格花圃内部细碎浅沙砾底板（还原概念图九宫格之间的浅暖沙砾步道） */
+export function buildGravelFloor(borderHalf) {
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 256
+  const ctx = c.getContext('2d')
+  ctx.fillStyle = '#c8ae88'
+  ctx.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 1600; i++) {
+    const x = Math.random() * 256
+    const y = Math.random() * 256
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(245, 232, 208, 0.36)' : 'rgba(128, 98, 62, 0.28)'
+    ctx.fillRect(x, y, 2, 2)
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(3, 3)
+  tex.colorSpace = THREE.SRGBColorSpace
+
+  const span = borderHalf * 2 - 0.16
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(span, 0.12, span),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.96 })
+  )
+  mesh.position.y = 0.08
+  mesh.receiveShadow = true
+  return { mesh, tex }
+}
+
+/** 7. 雕像旁迷你低矮暖光小提灯（概念图右下角细节） */
+export function buildMiniLantern() {
+  const g = new THREE.Group()
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x44403c, roughness: 0.72 })
+  const glowMat = new THREE.MeshStandardMaterial({
+    color: 0xfef9c3,
+    emissive: 0xf59e0b,
+    emissiveIntensity: 1.4,
+    roughness: 0.2,
+  })
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.24), frameMat)
+  base.position.y = 0.03
+  g.add(base)
+  const core = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.16), glowMat)
+  core.position.y = 0.17
+  g.add(core)
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.12, 4), frameMat)
+  cap.rotation.y = Math.PI / 4
+  cap.position.y = 0.34
+  g.add(cap)
+  return g
+}
+
+/** 8. 380 簇 InstancedMesh 立体草坪草叶（毛茸茸逆光草坪，彻底消除平面贴图感） */
+export function buildInstancedGrassTufts(count = 380) {
+  const bladeGeo = new THREE.ConeGeometry(0.036, 0.36, 3)
+  bladeGeo.translate(0, 0.18, 0)
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.74,
+    side: THREE.DoubleSide,
+  })
+
+  const matrices = []
+  const colors = []
+  const dummy = new THREE.Object3D()
+  const col = new THREE.Color()
+
+  for (let i = 0; i < count; i++) {
+    const angle = i * 2.39996
+    const t = ((i * 37) % 100) / 100
+    const dist = 5.4 + t * 10.5
+    const x = Math.cos(angle) * dist
+    const z = Math.sin(angle) * dist
+
+    if (Math.abs(x) < 4.1 && Math.abs(z) < 4.1) continue
+    if (x > 6.2 && x < 10.2 && z > -7.5 && z < 7.5) continue
+    if (Math.abs(x) < 1.35 && z > 3.6 && z < 9.2) continue
+
+    for (let b = 0; b < 3; b++) {
+      const ba = (Math.PI * 2 * b) / 3 + i * 0.7
+      dummy.position.set(x + Math.cos(ba) * 0.06, 0.01, z + Math.sin(ba) * 0.06)
+      dummy.rotation.set(Math.sin(ba) * 0.38, ba, -Math.cos(ba) * 0.38)
+      const s = 0.75 + ((i + b * 7) % 5) * 0.16
+      dummy.scale.set(s, s * (0.9 + (b % 2) * 0.3), s)
+      dummy.updateMatrix()
+      matrices.push(dummy.matrix.clone())
+
+      const warmShift = ((i * 13 + b) % 10) / 10
+      col.setRGB(0.28 + warmShift * 0.2, 0.58 + warmShift * 0.18, 0.14 + warmShift * 0.08)
+      colors.push(col.clone())
+    }
+  }
+
+  const inst = new THREE.InstancedMesh(bladeGeo, mat, matrices.length)
+  for (let i = 0; i < matrices.length; i++) {
+    inst.setMatrixAt(i, matrices[i])
+    inst.setColorAt(i, colors[i])
+  }
+  inst.instanceMatrix.needsUpdate = true
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true
+  inst.receiveShadow = true
+  return inst
 }
