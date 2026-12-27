@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Sprout, Droplets, Sparkles, MapPin, Heart } from 'lucide-react'
-import { useEmotionStore } from '../../store/emotionStore'
+import { useEmotionStore, buildGardenSlots } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { campus, getLiveCoords } from '../../config/campus'
 import { flyTo } from '../../api/amap'
@@ -60,9 +60,9 @@ export default function EmotionGardenPlot({ onHarvestToHelper }) {
   const timerRef = useRef(null)
 
   const gardenMeta = getGardenMeta()
-  // 展示最近的 9 株未移出花圃的植物填满 3×3 花圃
-  const gardenPlants = plants.filter(p => !p.archivedFromGarden).slice(-9)
-  const slots = Array.from({ length: 9 }, (_, i) => gardenPlants[i] || null)
+  // 固定 9 格花圃槽位映射（移出任意一格时其余 8 格位置纹丝不动）
+  const slots = buildGardenSlots(plants)
+  const gardenPlants = slots.filter(Boolean)
   const activePlant = gardenPlants.find(p => p.id === selectedId) || gardenPlants[gardenPlants.length - 1] || null
 
   useEffect(() => {

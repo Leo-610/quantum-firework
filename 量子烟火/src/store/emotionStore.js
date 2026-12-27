@@ -54,18 +54,66 @@ export function getRoleBadge(points = 0) {
   return { title: '微光初遇', emoji: '🌱', next: 25 }
 }
 
+/** 将植物列表映射到固定 9 格花圃槽位（每株绑定固定 gardenSlot，移除中间格绝不导致其他格左移错位） */
+export function buildGardenSlots(plants = []) {
+  const slots = Array(9).fill(null)
+  const active = plants.filter(p => p && !p.archivedFromGarden)
+  const unassigned = []
+
+  // 1) 优先按已绑定的固定 gardenSlot 落位（同槽位保留较新记录）
+  for (const p of active) {
+    if (Number.isInteger(p.gardenSlot) && p.gardenSlot >= 0 && p.gardenSlot < 9) {
+      slots[p.gardenSlot] = p
+    } else {
+      unassigned.push(p)
+    }
+  }
+
+  // 2) 兼容历史无 gardenSlot 的旧植物，按顺序填入剩余空槽
+  for (const p of unassigned) {
+    const freeIdx = slots.findIndex(s => s === null)
+    if (freeIdx === -1) break
+    slots[freeIdx] = p
+  }
+
+  return slots
+}
+
+/** 为历史未分配 gardenSlot 的植物一次性固化槽位，避免移除某一格时其余植物整体左移 */
+function normalizePlantSlots(plants = []) {
+  const used = new Set()
+  for (const p of plants) {
+    if (!p?.archivedFromGarden && Number.isInteger(p.gardenSlot) && p.gardenSlot >= 0 && p.gardenSlot < 9) {
+      used.add(p.gardenSlot)
+    }
+  }
+  return plants.map(p => {
+    if (!p || p.archivedFromGarden) return p
+    if (Number.isInteger(p.gardenSlot) && p.gardenSlot >= 0 && p.gardenSlot < 9) return p
+    let free = -1
+    for (let i = 0; i < 9; i++) {
+      if (!used.has(i)) { free = i; break }
+    }
+    if (free !== -1) {
+      used.add(free)
+      return { ...p, gardenSlot: free }
+    }
+    return { ...p, archivedFromGarden: true }
+  })
+}
+
 function safeLoadPlants() {
   if (DEMO_ACTIVE) {
-    return buildDemoPlants()
+    return normalizePlantSlots(buildDemoPlants())
   }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return JSON.parse(raw)
+    if (raw) return normalizePlantSlots(JSON.parse(raw))
     // 平滑迁移旧版未分场景的数据到北交大默认场景
     if (SCENE_ID === 'bjtu') {
       const legacy = localStorage.getItem(LEGACY_KEY)
       if (legacy) {
-        const parsed = JSON.parse(legacy)
+        const parsed = normalizePlantSlots(JSON.parse(legacy))
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed))
         return parsed
       }
@@ -142,12 +190,35 @@ export const useEmotionStore = create((set, get) => ({
   setLatestEcho: (echo) => set({ latestEcho: echo }),
 
   addPlant: (plant) => {
+    const currPlants = get().plants
+    const slots = buildGardenSlots(currPlants)
+
+    let targetSlot =
+      Number.isInteger(plant.gardenSlot) && plant.gardenSlot >= 0 && plant.gardenSlot < 9 && !slots[plant.gardenSlot]
+        ? plant.gardenSlot
+        : slots.findIndex(s => s === null)
+
+    let updatedPlants = currPlants
+    // 若 9 格全满，自动将最早入园的一株归档到图鉴，腾出它的固定槽位
+    if (targetSlot === -1) {
+      const oldestInGarden = currPlants.find(p => !p.archivedFromGarden && Number.isInteger(p.gardenSlot))
+      if (oldestInGarden) {
+        targetSlot = oldestInGarden.gardenSlot
+        updatedPlants = currPlants.map(p =>
+          p.id === oldestInGarden.id ? { ...p, archivedFromGarden: true } : p
+        )
+      } else {
+        targetSlot = 0
+      }
+    }
+
     const record = {
       ...plant,
       id: plant.id ?? Date.now(),
+      gardenSlot: targetSlot,
       timestamp: plant.timestamp ?? new Date().toISOString(),
     }
-    const plants = [...get().plants, record]
+    const plants = [...updatedPlants, record]
     persistPlants(plants)
     set({ plants, heatmapData: toHeatmapPoints(plants) })
     return record

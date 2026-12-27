@@ -13,7 +13,7 @@ import {
   Send,
   X,
 } from 'lucide-react'
-import { useEmotionStore, getRoleBadge } from '../../store/emotionStore'
+import { useEmotionStore, getRoleBadge, buildGardenSlots } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { campus, SCENE_ID } from '../../config/campus'
 import { runEmotionWorkflow } from '../../api/coze'
@@ -68,8 +68,7 @@ export default function Garden3DScene() {
   const [glimmerDraft, setGlimmerDraft] = useState('')
   const [sendingGlimmer, setSendingGlimmer] = useState(false)
 
-  const gardenPlants = plants.filter(p => !p.archivedFromGarden).slice(-9)
-  const slots = Array.from({ length: 9 }, (_, i) => gardenPlants[i] || null)
+  const slots = buildGardenSlots(plants)
   const selectedPlant = slots[selectedSlot] || null
   const badge = getRoleBadge(energyPoints)
 
@@ -159,7 +158,7 @@ export default function Garden3DScene() {
         userText: text,
         location: { name: `${campus.shortName}秘密花园`, unlinked: true },
       })
-      addPlant({
+      const created = addPlant({
         lng: null,
         lat: null,
         locationId: 'garden_3d',
@@ -170,11 +169,14 @@ export default function Garden3DScene() {
         glow: result.plant_glow,
         echoText: result.echo_text,
         growthStage: 0,
+        gardenSlot: slots[selectedSlot] ? undefined : selectedSlot,
       })
       addEnergy(10, '秘密花园')
       setSeedText('')
       setSeedModalOpen(false)
-      setSelectedSlot(Math.min(8, gardenPlants.length))
+      if (Number.isInteger(created?.gardenSlot)) {
+        setSelectedSlot(created.gardenSlot)
+      }
       showToast('🌱 新情绪种子已在 3D 耕地破土萌芽！点击「4秒呼吸浇水」看着它拔节盛放（+10 烟火值）')
     } catch {
       showToast('种下种子时遇到一点小波动，请再试一次')
