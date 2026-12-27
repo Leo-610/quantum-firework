@@ -88,7 +88,7 @@ export function extractPrimaryText(body = {}) {
 /**
  * 统一入口校验：通过返回 true；拦截时直接写回 HTTP 响应并返回 false
  */
-export function guardApiRequest(req, res, { maxChars = DEFAULT_MAX_CHARS, rateLimit = DEFAULT_LIMIT } = {}) {
+export function guardApiRequest(req, res, { maxChars = DEFAULT_MAX_CHARS, rateLimit = DEFAULT_LIMIT, requireMessage = true } = {}) {
   const origin = req.headers?.origin
   if (origin && !isOriginAllowed(origin)) {
     res.status(403).json({ error: '请求来源未授权' })
@@ -105,14 +105,16 @@ export function guardApiRequest(req, res, { maxChars = DEFAULT_MAX_CHARS, rateLi
     return false
   }
 
-  const text = extractPrimaryText(req.body || {})
-  if (!text.trim()) {
-    res.status(400).json({ error: '输入内容不能为空' })
-    return false
-  }
-  if (text.length > maxChars) {
-    res.status(400).json({ error: `单次输入请控制在 ${maxChars} 字以内` })
-    return false
+  if (requireMessage) {
+    const text = extractPrimaryText(req.body || {})
+    if (!text.trim()) {
+      res.status(400).json({ error: '输入内容不能为空' })
+      return false
+    }
+    if (text.length > maxChars) {
+      res.status(400).json({ error: `单次输入请控制在 ${maxChars} 字以内` })
+      return false
+    }
   }
 
   return true

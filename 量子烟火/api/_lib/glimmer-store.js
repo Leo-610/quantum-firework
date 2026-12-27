@@ -172,7 +172,22 @@ export async function addGlimmer({ sceneId = 'bjtu', areaName = '', text }) {
   return { glimmer: record, storage: 'memory' }
 }
 
-export async function pickRandomGlimmer({ sceneId = 'bjtu', excludeId = '' } = {}) {
+const RESONANCE_BUCKETS = [
+  { key: 'ddl', label: '赶作业/论文/DDL', re: /(论文|ddl|作业|考试|复习|挂科|实验|代码|报错|答辩|绩点|图书馆|自习)/i },
+  { key: 'sleep', label: '熬夜/失眠/疲惫', re: /(熬夜|失眠|睡不着|好累|疲惫|撑不住|加班|下班|晚归|凌晨|困)/i },
+  { key: 'social', label: '孤独/社交/想家', re: /(孤独|一个人|想家|社恐|吵架|委屈|没人懂|难过|哭)/i },
+  { key: 'future', label: '迷茫/求职/焦虑', re: /(迷茫|焦虑|未来|实习|工作|秋招|春招|面试|简历|前途)/i },
+]
+
+export function detectResonanceTopic(text = '') {
+  const s = String(text || '')
+  for (const b of RESONANCE_BUCKETS) {
+    if (b.re.test(s)) return b
+  }
+  return null
+}
+
+export async function pickRandomGlimmer({ sceneId = 'bjtu', excludeId = '', topic = '' } = {}) {
   const safeScene = ['bjtu', 'pku', 'community'].includes(sceneId) ? sceneId : 'bjtu'
   const seeds = SEED_GLIMMERS[safeScene] || SEED_GLIMMERS.bjtu
 
@@ -200,10 +215,30 @@ export async function pickRandomGlimmer({ sceneId = 'bjtu', excludeId = '' } = {
     ? pool.filter(item => item.id !== excludeId)
     : pool
 
-  const chosen = filtered[Math.floor(Math.random() * filtered.length)] || seeds[0]
+  // 若携带用户当前情绪主题，优先做同频语义共振匹配
+  const bucket = detectResonanceTopic(topic)
+  let chosen = null
+  let matchedBy = 'random'
+  let matchedTopicLabel = ''
+
+  if (bucket) {
+    const matched = filtered.filter(item => bucket.re.test(`${item.text || ''} ${item.areaName || ''}`))
+    if (matched.length > 0) {
+      chosen = matched[Math.floor(Math.random() * matched.length)]
+      matchedBy = 'resonance'
+      matchedTopicLabel = bucket.label
+    }
+  }
+
+  if (!chosen) {
+    chosen = filtered[Math.floor(Math.random() * filtered.length)] || seeds[0]
+  }
+
   return {
     glimmer: chosen,
     totalCount: pool.length,
     storage,
+    matchedBy,
+    matchedTopicLabel,
   }
 }

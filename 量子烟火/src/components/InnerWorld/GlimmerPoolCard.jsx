@@ -21,8 +21,16 @@ const LOCAL_FALLBACK_GLIMMERS = {
  * - 拾取：随机获取同场景邻里/同学留下的纯鼓励短句
  * - 投递：发送一句 6–60 字不含个人隐私的善意祝福，经后端正则 + AI 审核后汇入微光池
  */
-export default function GlimmerPoolCard({ currentAreaName = '', forceCompose = false, helperPromptHint = '', onGlimmerSent }) {
+export default function GlimmerPoolCard({
+  currentAreaName = '',
+  resonanceTopic = '',
+  forceCompose = false,
+  helperPromptHint = '',
+  onGlimmerSent,
+}) {
   const [glimmer, setGlimmer] = useState(null)
+  const [matchedTopicLabel, setMatchedTopicLabel] = useState('')
+  const [warmed, setWarmed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const [draft, setDraft] = useState('')
@@ -35,16 +43,19 @@ export default function GlimmerPoolCard({ currentAreaName = '', forceCompose = f
     }
   }, [forceCompose])
 
-  const pickGlimmer = useCallback(async (excludeId = '') => {
+  const pickGlimmer = useCallback(async (excludeId = '', topicOverride = resonanceTopic) => {
     setLoading(true)
+    setWarmed(false)
     try {
       const params = new URLSearchParams({ scene: SCENE_ID })
       if (excludeId) params.set('exclude', excludeId)
+      if (topicOverride) params.set('topic', String(topicOverride).slice(0, 80))
       const res = await fetch(`${API_BASE}/glimmers?${params.toString()}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const data = await res.json()
       if (data?.glimmer) {
         setGlimmer(data.glimmer)
+        setMatchedTopicLabel(data.matchedBy === 'resonance' ? (data.matchedTopicLabel || '') : '')
         return
       }
       throw new Error('empty')
@@ -52,14 +63,15 @@ export default function GlimmerPoolCard({ currentAreaName = '', forceCompose = f
       const pool = LOCAL_FALLBACK_GLIMMERS[SCENE_ID] || LOCAL_FALLBACK_GLIMMERS.bjtu
       const next = pool.find(item => item.id !== excludeId) || pool[0]
       setGlimmer(next)
+      setMatchedTopicLabel('')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [resonanceTopic])
 
   useEffect(() => {
-    pickGlimmer()
-  }, [pickGlimmer])
+    pickGlimmer('', resonanceTopic)
+  }, [pickGlimmer, resonanceTopic])
 
   const handleSendGlimmer = async () => {
     const text = draft.trim()
@@ -123,19 +135,38 @@ export default function GlimmerPoolCard({ currentAreaName = '', forceCompose = f
       </div>
 
       {glimmer && (
-        <p className="text-xs text-emerald-50/90 leading-relaxed mt-2 pl-2.5 border-l-2 border-emerald-400/40">
-          “{glimmer.text}”
-          {glimmer.areaName && (
-            <span className="block text-[10px] font-mono text-emerald-300/55 mt-1">
-              — 漂流自 {campus.shortName} · {glimmer.areaName}
+        <div className="mt-2 pl-2.5 border-l-2 border-emerald-400/40 space-y-1.5">
+          {matchedTopicLabel && (
+            <span className="inline-flex items-center gap-1 text-[9px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/35 text-cyan-200">
+              ⚡ AI 同频共鸣 · 匹配主题：{matchedTopicLabel}
             </span>
           )}
-        </p>
+          <p className="text-xs text-emerald-50/90 leading-relaxed">
+            “{glimmer.text}”
+          </p>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-mono text-emerald-300/55">
+              — 漂流自 {campus.shortName}{glimmer.areaName ? ` · ${glimmer.areaName}` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setWarmed(true)}
+              disabled={warmed}
+              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border transition-colors ${
+                warmed
+                  ? 'border-amber-400/50 bg-amber-500/20 text-amber-200'
+                  : 'border-emerald-400/25 text-emerald-200/75 hover:border-amber-400/45 hover:text-amber-200'
+              }`}
+            >
+              {warmed ? '💛 已回传暖意回响' : '💛 温暖到我了'}
+            </button>
+          </div>
+        </div>
       )}
 
-      <p className="text-[10px] text-emerald-200/50 mt-2 inline-flex items-center gap-1">
-        <ShieldCheck size={11} className="shrink-0 text-emerald-300/75" />
-        只传微光、不传心事：所有寄语均经 AI 隐私脱敏审核，不存账号与坐标
+      <p className="text-[10px] text-emerald-200/55 mt-2 inline-flex items-center gap-1 leading-relaxed">
+        <ShieldCheck size={11} className="shrink-0 text-emerald-300/80" />
+        帮助者情绪护盾：点亮者永不接触负面原文，所有微光均经 AI 隐私脱敏审核
       </p>
 
       <AnimatePresence>

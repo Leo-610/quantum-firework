@@ -46,7 +46,7 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
       <div className={`flex flex-col items-center gap-1 ${inPanel ? 'py-1' : ''}`}>
         <div className="flex items-center gap-2">
           <span className={`text-[10px] font-mono transition-all duration-500 ${isInner ? 'neon-text-cyan' : 'text-cyan-400/30'}`}>
-            里
+            释压
           </span>
           <motion.button
             onClick={handleToggle}
@@ -73,12 +73,12 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
             </AnimatePresence>
           </motion.button>
           <span className={`text-[10px] font-mono transition-all duration-500 ${!isInner ? 'neon-text-orange' : 'text-orange-400/30'}`}>
-            表
+            彩蛋
           </span>
         </div>
         {!inPanel && (
           <p className="text-[9px] font-mono opacity-40" style={{ color: isInner ? '#0ff0fc' : '#ff6b35' }}>
-            {isInner ? '量子共鸣' : '虎扑烟火'}
+            {isInner ? '压力释放' : '社区彩蛋'}
           </p>
         )}
       </div>
@@ -89,7 +89,7 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
     <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2">
       <div className="flex items-center gap-3">
         <span className={`text-xs font-mono transition-all duration-500 ${isInner ? 'neon-text-cyan' : 'text-cyan-400/30'}`}>
-          里·量子
+          压力释放
         </span>
 
         <motion.button
@@ -138,7 +138,7 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
                   className="text-xs font-bold font-display tracking-wider"
                   style={{ color: isInner ? '#0ff0fc' : '#ff6b35' }}
                 >
-                  {isInner ? '里世界' : '表世界'}
+                  {isInner ? '压力释放站' : '文豪彩蛋'}
                 </span>
                 <span className="text-xs opacity-50 font-mono">
                   <ArrowLeftRight size={12} />
@@ -149,7 +149,7 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
         </motion.button>
 
         <span className={`text-xs font-mono transition-all duration-500 ${!isInner ? 'neon-text-orange' : 'text-orange-400/30'}`}>
-          表·烟火
+          社区彩蛋
         </span>
       </div>
 
@@ -158,9 +158,9 @@ export default function WorldSwitch({ compact = false, inPanel = false }) {
         initial={{ opacity: 0, y: -4 }}
         animate={{ opacity: 1, y: 0 }}
         className="text-[10px] font-mono text-center"
-        style={{ color: isInner ? 'rgba(15,240,252,0.4)' : 'rgba(255,107,53,0.4)' }}
+        style={{ color: isInner ? 'rgba(15,240,252,0.55)' : 'rgba(255,107,53,0.55)' }}
       >
-        {isInner ? '情感共鸣 · 王阳明心学 · 时空感通' : '虎扑神评 · 文豪文体 · 五维战力'}
+        {isInner ? '30 秒把压力炸成烟火 · AI 微光互助' : '趣味文豪改写 · 社区海报分享彩蛋'}
       </motion.p>
     </div>
   )

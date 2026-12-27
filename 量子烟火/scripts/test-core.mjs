@@ -7,6 +7,7 @@ import {
   pickRandomGlimmer,
 } from '../api/_lib/glimmer-store.js'
 import { buildRealityResonance } from '../src/utils/realityResonance.js'
+import { getSceneStats, recordSceneEvent } from '../api/_lib/stats-store.js'
 
 function createMockRes() {
   return {
@@ -110,4 +111,28 @@ test('buildRealityResonance: 天气与深夜守夜模式正确生成上下文', 
   assert.match(res.aiPrefix, /深夜守夜模式/)
   assert.equal(res.meta.nightWatch, true)
   assert.equal(res.meta.temperature, '8')
+})
+
+test('glimmer-store: AI 语义同频微光匹配正确命中主题', async () => {
+  const picked = await pickRandomGlimmer({
+    sceneId: 'bjtu',
+    topic: '今晚在图书馆赶论文和实验代码报错好崩溃',
+  })
+  assert.equal(picked.matchedBy, 'resonance')
+  assert.equal(picked.matchedTopicLabel, '赶作业/论文/DDL')
+  assert.ok(picked.glimmer.text.length >= 6)
+})
+
+test('stats-store: 全校片区战力与公益实效聚合统计', async () => {
+  const before = await getSceneStats('bjtu')
+  const after = await recordSceneEvent({
+    sceneId: 'bjtu',
+    type: 'shout',
+    points: 15,
+    areaName: '思源楼',
+    stressDelta: 2,
+  })
+  assert.equal(after.totalReleases, before.totalReleases + 1)
+  assert.equal(after.stressCheckCount, before.stressCheckCount + 1)
+  assert.ok(after.rankedAreas.some(a => a.name === '思源楼' && a.points >= 435))
 })

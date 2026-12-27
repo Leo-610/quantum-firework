@@ -88,6 +88,21 @@ function toHeatmapPoints(plants) {
     .map(p => ({ lng: p.lng, lat: p.lat, count: 1 }))
 }
 
+const API_BASE = import.meta.env.VITE_API_BASE || '/api'
+
+function reportPublicStats(payload) {
+  if (DEMO_ACTIVE) return
+  try {
+    fetch(`${API_BASE}/stats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sceneId: SCENE_ID, ...payload }),
+    }).catch(() => {})
+  } catch {
+    // 静默忽略网络波动，不影响本地体验
+  }
+}
+
 /** 情绪状态：植物、打卡记录、热力图、烟火能量值与压力前后测（按场景隔离存储） */
 const initialMeta = safeLoadMeta()
 
@@ -217,7 +232,7 @@ export const useEmotionStore = create((set, get) => ({
     set({ heatmapData: toHeatmapPoints(plants) })
   },
 
-  addEnergy: (points = 10, areaName = '') => {
+  addEnergy: (points = 10, areaName = '', eventType = 'release') => {
     const delta = Math.max(0, Number(points) || 0)
     const energyPoints = get().energyPoints + delta
     const areaEnergy = { ...get().areaEnergy }
@@ -227,6 +242,7 @@ export const useEmotionStore = create((set, get) => ({
     const stressLogs = get().stressLogs
     persistMeta({ energyPoints, areaEnergy, stressLogs })
     set({ energyPoints, areaEnergy })
+    reportPublicStats({ type: eventType, points: delta, areaName })
   },
 
   recordStressCheck: ({ before, after, mode = 'inner', areaName = '' }) => {
@@ -246,6 +262,7 @@ export const useEmotionStore = create((set, get) => ({
     const areaEnergy = get().areaEnergy
     persistMeta({ energyPoints, areaEnergy, stressLogs })
     set({ stressLogs })
+    reportPublicStats({ type: 'stress_check', areaName: entry.areaName, stressDelta: entry.delta })
     return entry
   },
 }))

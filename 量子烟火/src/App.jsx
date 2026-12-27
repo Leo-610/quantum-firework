@@ -8,6 +8,7 @@ import HeritageStoryCard from './components/MapCanvas/HeritageStoryCard'
 import CounselingCard from './components/MapCanvas/CounselingCard'
 import PlaceActionCard from './components/MapCanvas/PlaceActionCard'
 import FireworkOverlay from './components/MapCanvas/FireworkOverlay'
+import QuickLauncher from './components/QuickLauncher'
 const Garden3DScene = lazy(() => import('./components/Garden3D'))
 import WorldSwitch from './components/WorldSwitch'
 import InnerWorldPanel from './components/InnerWorld'
@@ -381,35 +382,36 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {/* 面板关闭时的入口 */}
+      {/* 面板关闭时的入口：里世界展示「3秒零门槛启动器」，表世界保留轻量入口 */}
       <AnimatePresence>
         {!isPanelOpen && !selectedLandmark && (
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 12 }}
-            className={`absolute z-40 ${isMobile ? 'left-3 right-3 bottom-safe' : 'left-4 bottom-8'}`}
-          >
-            <button
-              onClick={() => setPanelOpen(true)}
-              className={`
-                w-full flex flex-col items-start gap-1 px-4 py-3 rounded-xl transition-all duration-300
-                ${isMobile ? 'min-h-[52px] items-center text-center mobile-cta-btn' : ''}
-                ${isInner
-                  ? 'glass-inner hover:shadow-[0_0_20px_rgba(15,240,252,0.2)]'
-                  : 'glass-outer hover:shadow-[0_0_20px_rgba(255,107,53,0.2)]'
-                }
-              `}
+          isInner ? (
+            <QuickLauncher isMobile={isMobile} />
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              className={`absolute z-40 ${isMobile ? 'left-3 right-3 bottom-safe' : 'left-4 bottom-8'}`}
             >
-              <p className="text-xs font-bold inline-flex items-center gap-1 text-theme-primary">
-                <Sparkles size={14} />
-                {isInner ? '30 秒把压力炸成烟火' : '进入表世界烟火榜'}
-              </p>
-              <p className={`text-[11px] opacity-60 text-theme-body ${isMobile ? 'text-center' : ''}`}>
-                {isInner ? '小学生神回复 · 大喊放烟火 · 点亮片区能量' : '吐槽改写 · 战力雷达 · 攒烟火值'}
-              </p>
-            </button>
-          </motion.div>
+              <button
+                onClick={() => setPanelOpen(true)}
+                className={`
+                  w-full flex flex-col items-start gap-1 px-4 py-3 rounded-xl transition-all duration-300
+                  ${isMobile ? 'min-h-[52px] items-center text-center mobile-cta-btn' : ''}
+                  glass-outer hover:shadow-[0_0_20px_rgba(255,107,53,0.2)]
+                `}
+              >
+                <p className="text-xs font-bold inline-flex items-center gap-1 text-theme-primary">
+                  <Sparkles size={14} />
+                  打开社区彩蛋 · 文豪体海报
+                </p>
+                <p className={`text-[11px] opacity-60 text-theme-body ${isMobile ? 'text-center' : ''}`}>
+                  吐槽改写 · 战力雷达 · 生成分享海报
+                </p>
+              </button>
+            </motion.div>
+          )
         )}
       </AnimatePresence>
 

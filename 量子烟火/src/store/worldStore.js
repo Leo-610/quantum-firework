@@ -15,9 +15,10 @@ export const useWorldStore = create((set, get) => ({
   // 选中的地标
   selectedLandmark: null,
 
-  // 从地图地标快捷跳转时预选的地点/烟火点 ID
+  // 从地图地标或首屏启动器快捷跳转时预选的地点/烟火点/释压模式
   preferredInnerLocationId: null,
   preferredOuterPlaceId: null,
+  preferredReleaseMode: null,
 
   // 地图实例（非响应式，直接存引用）
   mapInstance: null,
@@ -72,9 +73,17 @@ export const useWorldStore = create((set, get) => ({
     preferredOuterPlaceId: placeId,
   }),
 
+  openInnerWithMode: (mode = 'kid') => set({
+    world: 'inner',
+    isPanelOpen: true,
+    selectedLandmark: null,
+    preferredReleaseMode: mode,
+  }),
+
   clearPreferredTargets: () => set({
     preferredInnerLocationId: null,
     preferredOuterPlaceId: null,
+    preferredReleaseMode: null,
   }),
 
   setNightWatch: (v) => set({ nightWatch: Boolean(v) }),

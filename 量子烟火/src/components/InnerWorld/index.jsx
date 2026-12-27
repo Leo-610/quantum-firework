@@ -58,6 +58,20 @@ const LOCATIONS = [
   },
 ]
 
+function buildMicroAction(text = '') {
+  const s = String(text || '')
+  if (/(论文|ddl|作业|考试|复习|实验|代码|报错|答辩)/i.test(s)) {
+    return '把现在最大的任务拆成一个「只需 5 分钟」的极小开头，做完就奖励自己喝一口水。'
+  }
+  if (/(熬夜|失眠|睡不着|好累|疲惫|加班|晚归|困)/i.test(s)) {
+    return '现在放下手机屏幕 30 秒，闭眼深吸气 4 秒、慢呼气 6 秒，让肩膀彻底垂下来。'
+  }
+  if (/(孤独|一个人|想家|社恐|吵架|委屈|难过)/i.test(s)) {
+    return '站起来伸一个大大的懒腰，或者给信赖的朋友/家人发一个不用解释的表情包。'
+  }
+  return '离开座位走动 30 秒，喝一口温水，把刚才那句烦恼轻轻合上放进抽屉里。'
+}
+
 /** 里世界主面板 */
 export default function InnerWorldPanel({ isMobile = false }) {
   const [input, setInput] = useState('')
@@ -79,17 +93,34 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [crisisVisible, setCrisisVisible] = useState(false)
   const [chatHistory, setChatHistory] = useState([])
   const [followUpInput, setFollowUpInput] = useState('')
+  const [lastSubmittedTopic, setLastSubmittedTopic] = useState('')
+  const [microActionDone, setMicroActionDone] = useState(false)
 
   const { aiResponse, isProcessing, latestEcho } = useEmotionStore()
-  const { userId, nightWatch, toggleNightWatch, preferredInnerLocationId, clearPreferredTargets } = useWorldStore()
+  const {
+    userId,
+    nightWatch,
+    toggleNightWatch,
+    preferredInnerLocationId,
+    preferredReleaseMode,
+    clearPreferredTargets,
+  } = useWorldStore()
   const weatherTheme = useWeatherStore(s => s.theme)
 
   useEffect(() => {
+    let changed = false
     if (preferredInnerLocationId && LOCATIONS.some(l => l.id === preferredInnerLocationId)) {
       setSelectedLoc(preferredInnerLocationId)
+      changed = true
+    }
+    if (preferredReleaseMode && ['shout', 'kid', 'gentle'].includes(preferredReleaseMode)) {
+      setReleaseMode(preferredReleaseMode)
+      changed = true
+    }
+    if (changed) {
       clearPreferredTargets()
     }
-  }, [preferredInnerLocationId, clearPreferredTargets])
+  }, [preferredInnerLocationId, preferredReleaseMode, clearPreferredTargets])
   const weatherLive = useWeatherStore(s => s.live)
   const { sendMessage } = useCozeChat()
   const addPlant = useEmotionStore(s => s.addPlant)
@@ -149,6 +180,8 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
     setInput('')
     setFollowUpInput('')
+    setLastSubmittedTopic(currentText)
+    setMicroActionDone(false)
 
     // 1. 流式 AI 回应（开启新一轮轻续聊上下文，支持温柔陪伴 / 8岁小学生神回复）
     const activePersona = releaseMode === 'kid' ? 'kid' : 'gentle'
@@ -568,6 +601,33 @@ export default function InnerWorldPanel({ isMobile = false }) {
               {isProcessing && <span className="inline-block w-1.5 h-4 bg-cyan-400 ml-0.5 animate-pulse align-middle" />}
             </p>
 
+            {/* AI 30 秒微行动处方（强化 AI 不可替代的实用减压闭环） */}
+            {!isProcessing && lastSubmittedTopic && (
+              <div className="mt-3 pt-2.5 border-t border-cyan-400/15 flex items-start justify-between gap-2">
+                <div className="text-[11px] text-emerald-100/85 leading-relaxed">
+                  <span className="font-mono text-[10px] text-emerald-300 font-semibold block mb-0.5">
+                    ⚡ AI 30秒微行动处方
+                  </span>
+                  {buildMicroAction(lastSubmittedTopic)}
+                </div>
+                <button
+                  type="button"
+                  disabled={microActionDone}
+                  onClick={() => {
+                    setMicroActionDone(true)
+                    addEnergy(5, isUnlinked ? '' : currentLocName, 'release')
+                  }}
+                  className={`shrink-0 px-2 py-1 rounded-lg text-[10px] font-mono border transition-colors ${
+                    microActionDone
+                      ? 'border-emerald-400/50 bg-emerald-500/25 text-emerald-200'
+                      : 'border-emerald-400/35 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/25'
+                  }`}
+                >
+                  {microActionDone ? '✓ 已完成 +5⚡' : '我做完了'}
+                </button>
+              </div>
+            )}
+
             {/* 最多 3 轮轻量续聊（不重复种植物） */}
             {!isProcessing && chatHistory.length > 0 && chatHistory.length < 6 && (
               <div className="mt-3 pt-2.5 border-t border-cyan-400/15 flex items-center gap-1.5">
@@ -632,9 +692,10 @@ export default function InnerWorldPanel({ isMobile = false }) {
         />
       )}
 
-      {/* 「只传微光、不传心事」公共善意漂流池（帮助者情绪防火墙） */}
+      {/* 「只传微光、不传心事」公共善意漂流池（帮助者情绪防火墙 + AI 同频匹配） */}
       <GlimmerPoolCard
         currentAreaName={isUnlinked ? '' : currentLocName}
+        resonanceTopic={lastSubmittedTopic}
         forceCompose={helperInviteOpen}
         helperPromptHint={
           helperInviteOpen
