@@ -19,6 +19,9 @@ import PlantCodex from './PlantCodex'
 import GlimmerPoolCard from './GlimmerPoolCard'
 import TimeCapsuleCard from './TimeCapsuleCard'
 import EngineTracePill from './EngineTracePill'
+import EnergyBadgeBar from './EnergyBadgeBar'
+import { StressPreCheck, StressPostCheck } from './StressCheckBar'
+import ShoutFireworkCard from './ShoutFireworkCard'
 
 const UNLINKED_LOC_ID = 'unlinked'
 
@@ -58,6 +61,11 @@ const LOCATIONS = [
 export default function InnerWorldPanel({ isMobile = false }) {
   const [input, setInput] = useState('')
   const [selectedLoc, setSelectedLoc] = useState(CAMPUS_INNER_LOCATIONS[0]?.id || UNLINKED_LOC_ID)
+  const [releaseMode, setReleaseMode] = useState('kid') // 'shout' | 'kid' | 'gentle'
+  const [stressBefore, setStressBefore] = useState(3)
+  const [stressAfter, setStressAfter] = useState(null)
+  const [showPostCheck, setShowPostCheck] = useState(false)
+  const [helperInviteOpen, setHelperInviteOpen] = useState(false)
   const [ephemeralMode, setEphemeralMode] = useState(false)
   const [capsuleMode, setCapsuleMode] = useState(false)
   const [privacyExpanded, setPrivacyExpanded] = useState(false)
@@ -85,6 +93,8 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const addPlant = useEmotionStore(s => s.addPlant)
   const removePlant = useEmotionStore(s => s.removePlant)
   const setLatestEcho = useEmotionStore(s => s.setLatestEcho)
+  const addEnergy = useEmotionStore(s => s.addEnergy)
+  const recordStressCheck = useEmotionStore(s => s.recordStressCheck)
 
   const resonance = useMemo(
     () => buildRealityResonance({ weatherTheme, live: weatherLive, nightWatch }),
@@ -138,19 +148,25 @@ export default function InnerWorldPanel({ isMobile = false }) {
     setInput('')
     setFollowUpInput('')
 
-    // 1. 流式 AI 回应（开启新一轮轻续聊上下文）
+    // 1. 流式 AI 回应（开启新一轮轻续聊上下文，支持温柔陪伴 / 8岁小学生神回复）
+    const activePersona = releaseMode === 'kid' ? 'kid' : 'gentle'
+    setStressAfter(null)
+    setHelperInviteOpen(false)
     const replyPromise = sendMessage({
       userInput: currentText,
       location: locationPayload,
       userId: userId || 'anonymous',
       resonance,
       history: [],
+      persona: activePersona,
     }).then((replyText) => {
       if (replyText) {
         setChatHistory([
           { role: 'user', text: currentText },
           { role: 'assistant', text: replyText },
         ])
+        addEnergy(10, isUnlinked ? '' : currentLocName)
+        setShowPostCheck(true)
       }
     })
 
@@ -231,6 +247,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
       userId: userId || 'anonymous',
       resonance,
       history: prevHistory,
+      persona: releaseMode === 'kid' ? 'kid' : 'gentle',
     })
 
     if (replyText) {
@@ -249,14 +266,46 @@ export default function InnerWorldPanel({ isMobile = false }) {
         <Sigil variant="inner" icon={Atom} size={isMobile ? 44 : 52} />
         <div className="text-center">
           <h2 className="font-display text-lg font-bold neon-text-cyan tracking-widest">
-            里 · 世 · 界
+            量 子 烟 火 · 轻 释 压
           </h2>
-          <p className="text-xs text-cyan-400/50 mt-1 font-mono">INNER WORLD · 量子共鸣</p>
+          <p className="text-xs text-cyan-400/60 mt-1 font-mono">把紧绷压力（量子）在地图上炸成光（烟火）</p>
           <div className="mt-2">
             <EngineTracePill isProcessing={isProcessing} lastProvider={lastProvider} />
           </div>
         </div>
       </div>
+
+      {/* 去污名化片区烟火能量值 & 压力量化统计 */}
+      <EnergyBadgeBar />
+
+      {/* 3 个一眼看懂的释压玩法入口（0 提示即上手） */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {[
+          { id: 'kid', label: '🧒 小学生答', desc: '脑洞降维解压' },
+          { id: 'shout', label: '📣 喊出烟火', desc: '分贝炸开烟火' },
+          { id: 'gentle', label: '🌿 温柔陪伴', desc: '慢聊种下植物' },
+        ].map(tab => {
+          const active = releaseMode === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setReleaseMode(tab.id)}
+              className={`rounded-xl px-2 py-2 text-center border transition-all touch-target ${
+                active
+                  ? 'border-cyan-400/70 bg-cyan-400/18 text-white shadow-[0_0_12px_rgba(15,240,252,0.25)]'
+                  : 'border-cyan-400/15 bg-black/25 text-cyan-200/65 hover:border-cyan-400/35'
+              }`}
+            >
+              <div className="text-xs font-bold leading-tight">{tab.label}</div>
+              <div className="text-[10px] font-mono opacity-70 mt-0.5">{tab.desc}</div>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 1 秒压力初测（可量化前后变化） */}
+      <StressPreCheck value={stressBefore} onChange={setStressBefore} />
 
       {/* 时光胶囊到期回访 / 封存提示 */}
       <TimeCapsuleCard />
@@ -334,126 +383,146 @@ export default function InnerWorldPanel({ isMobile = false }) {
         </div>
       </div>
 
-      {/* 输入区 */}
-      <div>
-        <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-          <p className="text-xs text-cyan-400/60 font-mono inline-flex items-center gap-1">
-            <MessageCircle size={12} /> 今天的你，怎么了
-          </p>
-          <div className="inline-flex items-center gap-2.5">
-            {voiceSupported && (
-              <button
-                type="button"
-                onClick={toggleVoice}
-                className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
-                  listening
-                    ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 animate-pulse'
-                    : 'border-cyan-400/25 bg-cyan-400/08 text-cyan-200/80 hover:border-cyan-400/50'
-                }`}
-                title="点击语音转文字倾诉"
-              >
-                {listening ? <MicOff size={11} /> : <Mic size={11} />}
-                {listening ? '聆听中…' : '语音倾诉'}
-              </button>
-            )}
-            <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={ephemeralMode}
-                onChange={e => {
-                  setEphemeralMode(e.target.checked)
-                  if (e.target.checked) setCapsuleMode(false)
-                }}
-                className="accent-cyan-400 rounded cursor-pointer"
-              />
-              <span>仅倾诉不留记录</span>
-            </label>
-            {!ephemeralMode && (
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-violet-300/75 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={capsuleMode}
-                  onChange={e => setCapsuleMode(e.target.checked)}
-                  className="accent-violet-400 rounded cursor-pointer"
-                />
-                <span>封存7天胶囊</span>
-              </label>
-            )}
-          </div>
-        </div>
-        {voiceError && (
-          <p className="text-[11px] text-amber-300/85 font-mono mb-1.5">{voiceError}</p>
-        )}
-        <textarea
-          value={input}
-          onChange={e => {
-            const val = e.target.value
-            setInput(val)
-            setError(null)
-            if (detectCrisisSignal(val)) setCrisisVisible(true)
+      {/* 模式 A：电子喇叭喊出量子烟火 | 模式 B/C：小学生神回复 / 温柔轻倾诉 */}
+      {releaseMode === 'shout' ? (
+        <ShoutFireworkCard
+          locationName={isUnlinked ? '私密星海' : currentLocName}
+          coords={isUnlinked ? null : getLiveCoords(selectedLoc)}
+          onBurst={() => {
+            addEnergy(10, isUnlinked ? '' : currentLocName)
+            setStressAfter(null)
+            setShowPostCheck(true)
           }}
-          onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) handleSubmit() }}
-          placeholder={isMobile
-            ? (campus.innerPlaceholderMobile || '跑不出代码、绩点内耗、深夜 emo… 任何倾诉，这里都接住。')
-            : (campus.innerPlaceholder || "跑不出代码、绩点内耗、深夜 emo...\n任何倾诉，这里都接住。（Ctrl+Enter 发送）")}
-          rows={isMobile ? 3 : 4}
-          className="cyber-input rarity-field w-full rounded-lg p-3 text-sm resize-none leading-relaxed"
         />
+      ) : (
+        <>
+          {/* 输入区 */}
+          <div>
+            <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
+              <p className="text-xs text-cyan-400/65 font-mono inline-flex items-center gap-1">
+                <MessageCircle size={12} />
+                {releaseMode === 'kid' ? '把让你头大的事丢给 8 岁小学生' : '说说此刻想放下的压力'}
+              </p>
+              <div className="inline-flex items-center gap-2.5">
+                {voiceSupported && (
+                  <button
+                    type="button"
+                    onClick={toggleVoice}
+                    className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded-md border transition-colors ${
+                      listening
+                        ? 'border-rose-400/70 bg-rose-500/20 text-rose-200 animate-pulse'
+                        : 'border-cyan-400/25 bg-cyan-400/08 text-cyan-200/80 hover:border-cyan-400/50'
+                    }`}
+                    title="点击语音转文字倾诉"
+                  >
+                    {listening ? <MicOff size={11} /> : <Mic size={11} />}
+                    {listening ? '聆听中…' : '语音输入'}
+                  </button>
+                )}
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={ephemeralMode}
+                    onChange={e => {
+                      setEphemeralMode(e.target.checked)
+                      if (e.target.checked) setCapsuleMode(false)
+                    }}
+                    className="accent-cyan-400 rounded cursor-pointer"
+                  />
+                  <span>仅倾诉不留记录</span>
+                </label>
+                {!ephemeralMode && (
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-violet-300/75 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={capsuleMode}
+                      onChange={e => setCapsuleMode(e.target.checked)}
+                      className="accent-violet-400 rounded cursor-pointer"
+                    />
+                    <span>封存7天胶囊</span>
+                  </label>
+                )}
+              </div>
+            </div>
+            {voiceError && (
+              <p className="text-[11px] text-amber-300/85 font-mono mb-1.5">{voiceError}</p>
+            )}
+            <textarea
+              value={input}
+              onChange={e => {
+                const val = e.target.value
+                setInput(val)
+                setError(null)
+                if (detectCrisisSignal(val)) setCrisisVisible(true)
+              }}
+              onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) handleSubmit() }}
+              placeholder={releaseMode === 'kid'
+                ? '例：绩点掉 0.1 怎么办？/ 方案改到第 8 版还是不满意… 让 8 岁小学生用清奇脑洞帮你瞬间解压！（Ctrl+Enter 发送）'
+                : (isMobile
+                  ? '最近让你有点紧绷的小事，或者想留给这片空间的一句话…'
+                  : '最近让你有点紧绷的小事，或者想留给这片空间的一句话…（Ctrl+Enter 发送）')}
+              rows={isMobile ? 3 : 4}
+              className="cyber-input rarity-field w-full rounded-lg p-3 text-sm resize-none leading-relaxed"
+            />
 
-        {/* 提交前隐私与撤回说明（输入框旁常驻） */}
-        <div className="mt-2 rounded-lg border border-cyan-400/15 bg-cyan-950/35 px-3 py-2 text-[11px] leading-relaxed text-cyan-100/75">
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-cyan-300/90 font-medium">
-              <ShieldCheck size={13} className="text-emerald-300 shrink-0" />
-              可见范围 · 位置精度 · 撤回说明
-            </span>
-            <button
-              type="button"
-              onClick={() => setPrivacyExpanded(v => !v)}
-              className="text-[10px] font-mono text-cyan-400/65 hover:text-cyan-200 transition-colors shrink-0"
-            >
-              {privacyExpanded ? '收起说明' : '详细说明'}
-            </button>
+            {/* 提交前隐私与撤回说明（输入框旁常驻） */}
+            <div className="mt-2 rounded-lg border border-cyan-400/15 bg-cyan-950/35 px-3 py-2 text-[11px] leading-relaxed text-cyan-100/75">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-cyan-300/90 font-medium">
+                  <ShieldCheck size={13} className="text-emerald-300 shrink-0" />
+                  可见范围 · 位置精度 · 撤回说明
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPrivacyExpanded(v => !v)}
+                  className="text-[10px] font-mono text-cyan-400/65 hover:text-cyan-200 transition-colors shrink-0"
+                >
+                  {privacyExpanded ? '收起说明' : '详细说明'}
+                </button>
+              </div>
+              <ul className="mt-1.5 space-y-0.5 text-[11px] text-cyan-100/70">
+                <li>• <span className="text-cyan-300/90">谁能看见</span>：{INNER_PRIVACY_NOTICE.visibility}</li>
+                <li>• <span className="text-cyan-300/90">位置精度</span>：{ephemeralMode
+                  ? INNER_PRIVACY_NOTICE.ephemeral
+                  : (isUnlinked ? INNER_PRIVACY_NOTICE.locationUnlinked : INNER_PRIVACY_NOTICE.locationLinked(currentLocName))}
+                </li>
+                <li>• <span className="text-cyan-300/90">如何撤回</span>：{INNER_PRIVACY_NOTICE.withdraw}</li>
+              </ul>
+              {privacyExpanded && (
+                <p className="mt-1.5 pt-1.5 border-t border-cyan-400/15 text-[10px] text-cyan-200/60">
+                  {INNER_PRIVACY_NOTICE.details}
+                </p>
+              )}
+            </div>
           </div>
-          <ul className="mt-1.5 space-y-0.5 text-[11px] text-cyan-100/70">
-            <li>• <span className="text-cyan-300/90">谁能看见</span>：{INNER_PRIVACY_NOTICE.visibility}</li>
-            <li>• <span className="text-cyan-300/90">位置精度</span>：{ephemeralMode
-              ? INNER_PRIVACY_NOTICE.ephemeral
-              : (isUnlinked ? INNER_PRIVACY_NOTICE.locationUnlinked : INNER_PRIVACY_NOTICE.locationLinked(currentLocName))}
-            </li>
-            <li>• <span className="text-cyan-300/90">如何撤回</span>：{INNER_PRIVACY_NOTICE.withdraw}</li>
-          </ul>
-          {privacyExpanded && (
-            <p className="mt-1.5 pt-1.5 border-t border-cyan-400/15 text-[10px] text-cyan-200/60">
-              {INNER_PRIVACY_NOTICE.details}
-            </p>
-          )}
-        </div>
-      </div>
 
-      {/* 发送按钮 */}
-      <button
-        onClick={handleSubmit}
-        disabled={isProcessing || !input.trim()}
-        className={`
-          btn-cyber w-full py-3 text-sm tracking-wider transition-all touch-target
-          ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}
-        `}
-      >
-        {isProcessing ? (
-          <span className="flex items-center justify-center gap-2">
-            <span className="quantum-loader inline-block scale-50" />
-            感通中...
-          </span>
-        ) : (
-          <span className="inline-flex items-center justify-center gap-2">
-            <Send size={14} />
-            {ephemeralMode
-              ? '开始倾诉（不留本地记录）'
-              : (isUnlinked ? '安放此刻（不关联地点）' : '种下此刻，感通时空')}
-          </span>
-        )}
-      </button>
+          {/* 发送按钮 */}
+          <button
+            onClick={handleSubmit}
+            disabled={isProcessing || !input.trim()}
+            className={`
+              btn-cyber w-full py-3 text-sm tracking-wider transition-all touch-target
+              ${isProcessing ? 'opacity-50 cursor-not-allowed' : ''}
+            `}
+          >
+            {isProcessing ? (
+              <span className="flex items-center justify-center gap-2">
+                <span className="quantum-loader inline-block scale-50" />
+                {releaseMode === 'kid' ? '小学生正在托腮思考...' : '感通中...'}
+              </span>
+            ) : (
+              <span className="inline-flex items-center justify-center gap-2">
+                <Send size={14} />
+                {releaseMode === 'kid'
+                  ? '听 8 岁小学生神回复（+10 烟火值）'
+                  : (ephemeralMode
+                    ? '开始倾诉（不留本地记录）'
+                    : (isUnlinked ? '安放此刻（不关联地点）' : '种下此刻，点亮片区（+10 烟火值）'))}
+              </span>
+            )}
+          </button>
+        </>
+      )}
 
       {/* 危机关键词温和引导（本地检测，不上报原文） */}
       <CrisisGuardrail
@@ -533,8 +602,38 @@ export default function InnerWorldPanel({ isMobile = false }) {
         )}
       </AnimatePresence>
 
-      {/* 「只传微光、不传心事」公共善意漂流池 */}
-      <GlimmerPoolCard currentAreaName={isUnlinked ? '' : currentLocName} />
+      {/* 1 秒压力复测 + 被帮助者 → 帮助者自然转化 */}
+      {showPostCheck && !isProcessing && (
+        <StressPostCheck
+          before={stressBefore}
+          after={stressAfter}
+          onSelectAfter={(val) => {
+            setStressAfter(val)
+            recordStressCheck({
+              before: stressBefore,
+              after: val,
+              mode: releaseMode,
+              areaName: isUnlinked ? '未关联地点' : currentLocName,
+            })
+          }}
+          onBecomeHelper={() => setHelperInviteOpen(true)}
+        />
+      )}
+
+      {/* 「只传微光、不传心事」公共善意漂流池（帮助者情绪防火墙） */}
+      <GlimmerPoolCard
+        currentAreaName={isUnlinked ? '' : currentLocName}
+        forceCompose={helperInviteOpen}
+        helperPromptHint={
+          helperInviteOpen
+            ? `有人刚在「${isUnlinked ? campus.shortName : currentLocName}」卸下了一点日常紧绷，写一句轻松的鼓励送给下一位路过这里的人吧（你无需承受任何负面原文）。`
+            : ''
+        }
+        onGlimmerSent={() => {
+          addEnergy(15, isUnlinked ? '' : currentLocName)
+          setHelperInviteOpen(false)
+        }}
+      />
 
       {/* 历史植物数量 */}
       <HistoryStats />

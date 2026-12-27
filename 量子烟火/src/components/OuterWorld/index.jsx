@@ -6,6 +6,7 @@ import { CAMPUS_LANDMARKS, flyTo } from '../../api/amap'
 import { campus, CAMPUS_CANTEENS } from '../../config/campus'
 import { useWorldStore } from '../../store/worldStore'
 import { useFoodStore } from '../../store/foodStore'
+import { useEmotionStore } from '../../store/emotionStore'
 import RadarChart from './RadarChart'
 import StyleRewriter from './StyleRewriter'
 import OuterFoodDisclaimer, { FoodResultNotice } from './OuterFoodDisclaimer'
@@ -36,6 +37,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
   const preferredOuterPlaceId = useWorldStore(s => s.preferredOuterPlaceId)
   const clearPreferredTargets = useWorldStore(s => s.clearPreferredTargets)
   const addLog = useFoodStore(s => s.addLog)
+  const addEnergy = useEmotionStore(s => s.addEnergy)
 
   useEffect(() => {
     if (preferredOuterPlaceId && CANTEENS.some(c => c.id === preferredOuterPlaceId)) {
@@ -94,6 +96,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
         rewritten_text: data.rewritten_text || '',
         radar_data: data.radar_data || null,
       })
+      addEnergy(10, canteen?.name || '')
     } catch (e) {
       console.error('美食工作流错误:', e)
       setError('文豪出走神了，稍候再试试？')

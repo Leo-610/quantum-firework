@@ -21,13 +21,19 @@ const LOCAL_FALLBACK_GLIMMERS = {
  * - 拾取：随机获取同场景邻里/同学留下的纯鼓励短句
  * - 投递：发送一句 6–60 字不含个人隐私的善意祝福，经后端正则 + AI 审核后汇入微光池
  */
-export default function GlimmerPoolCard({ currentAreaName = '' }) {
+export default function GlimmerPoolCard({ currentAreaName = '', forceCompose = false, helperPromptHint = '', onGlimmerSent }) {
   const [glimmer, setGlimmer] = useState(null)
   const [loading, setLoading] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
+
+  useEffect(() => {
+    if (forceCompose) {
+      setComposeOpen(true)
+    }
+  }, [forceCompose])
 
   const pickGlimmer = useCallback(async (excludeId = '') => {
     setLoading(true)
@@ -79,7 +85,8 @@ export default function GlimmerPoolCard({ currentAreaName = '' }) {
       setDraft('')
       setComposeOpen(false)
       if (data.glimmer) setGlimmer(data.glimmer)
-      setFeedback({ type: 'ok', msg: '微光已通过 AI 隐私审核，汇入同片区善意漂流池 ✨' })
+      onGlimmerSent?.()
+      setFeedback({ type: 'ok', msg: '微光已通过 AI 隐私审核，汇入同片区善意漂流池（+15 烟火值）✨' })
       setTimeout(() => setFeedback(null), 4000)
     } catch {
       setFeedback({ type: 'error', msg: '网络暂时不可用，稍后再投递吧' })
@@ -140,6 +147,11 @@ export default function GlimmerPoolCard({ currentAreaName = '' }) {
             className="overflow-hidden"
           >
             <div className="mt-2.5 pt-2.5 border-t border-emerald-400/15 flex flex-col gap-2">
+              {helperPromptHint && (
+                <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-lg px-2.5 py-1.5 leading-relaxed">
+                  🛡️ AI 情绪防火墙已脱敏主题：{helperPromptHint}
+                </p>
+              )}
               <input
                 type="text"
                 maxLength={60}

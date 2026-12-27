@@ -261,7 +261,7 @@ export async function runFoodWorkflow({ userText, originalReview, dishName, targ
 // ═══════════════════════════════════════════════════════════════════
 // Inner Bot 流式对话（SSE，失败降级 Mock 流式）
 // ═══════════════════════════════════════════════════════════════════
-export async function innerWorldStream({ userInput, location, userId, resonance, history, onChunk, onDone }) {
+export async function innerWorldStream({ userInput, location, userId, resonance, history, persona = 'gentle', onChunk, onDone }) {
   const enrichedLocation = resonance?.meta
     ? { ...(location || {}), reality: resonance.meta }
     : (location || {})
@@ -275,6 +275,7 @@ export async function innerWorldStream({ userInput, location, userId, resonance,
       message: enrichedInput,
       location: enrichedLocation,
       user_id: userId || 'anonymous',
+      persona,
       ...(Array.isArray(history) && history.length > 0 ? { history } : {}),
     })
 
@@ -296,6 +297,16 @@ export async function innerWorldStream({ userInput, location, userId, resonance,
     return text
   } catch (e) {
     console.warn('[Inner Bot] 降级 Mock 流式:', e.message)
+    if (persona === 'kid') {
+      const kidFallbacks = [
+        '啊？大人怎么天天把这么小的事想得跟奥数压轴题一样呀！我觉得吧，考砸了或者没做完，就跟橡皮擦掉在地上一样，捡起来拍拍灰就行啦。你现在最该干的事，就是去买一根烤肠或者喝口热的，剩下的事交给明天的你去烦吧！',
+        '听起来你好累哦！我们班主任说，电池没电了硬充会发烫的，你现在就像我没电的电话手表。不如先闭眼发呆五分钟，啥也别想，反正地球离开你这五分钟也不会停转呀！',
+      ]
+      const fallback = kidFallbacks[Math.floor(Math.random() * kidFallbacks.length)]
+      await simulateStream(fallback, onChunk)
+      onDone?.()
+      return fallback
+    }
     const result = await runEmotionWorkflow({ userText: userInput, location })
     const weatherOpening = resonance?.whisper ? `${resonance.whisper}\n\n` : ''
     const fallback = `${weatherOpening}${result.echo_text || '愿这株植物陪伴你度过这段时光...'}`

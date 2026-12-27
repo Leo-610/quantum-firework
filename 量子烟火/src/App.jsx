@@ -382,10 +382,10 @@ export default function App() {
             >
               <p className="text-xs font-bold inline-flex items-center gap-1 text-theme-primary">
                 <Sparkles size={14} />
-                {isInner ? '进入里世界' : '进入表世界'}
+                {isInner ? '30 秒把压力炸成烟火' : '进入表世界烟火榜'}
               </p>
-              <p className={`text-[11px] opacity-55 text-theme-body ${isMobile ? 'text-center' : ''}`}>
-                {isInner ? '倾诉 · 种植情绪 · 时空感通' : '吐槽 · 文豪改写 · 战力雷达'}
+              <p className={`text-[11px] opacity-60 text-theme-body ${isMobile ? 'text-center' : ''}`}>
+                {isInner ? '小学生神回复 · 大喊放烟火 · 点亮片区能量' : '吐槽改写 · 战力雷达 · 攒烟火值'}
               </p>
             </button>
           </motion.div>

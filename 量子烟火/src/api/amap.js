@@ -335,6 +335,87 @@ export function addEmberMarkers(map, plants = [], onEmberClick) {
   return elements
 }
 
+/** 在地图指定坐标绽放一朵「量子烟火」（电子喇叭大喊 / 静音蓄力释放） */
+export function addFireworkBurst(map, { lng, lat, power = 70 } = {}) {
+  if (!map || typeof lng !== 'number' || typeof lat !== 'number') return
+  const palette = power >= 80
+    ? ['#ffd700', '#ff6b35', '#0ff0fc', '#ff2d78']
+    : power >= 50
+      ? ['#0ff0fc', '#7b2fff', '#f5a623']
+      : ['#0ff0fc', '#6ee7b7', '#a78bfa']
+
+  const sparkCount = power >= 75 ? 10 : 7
+  const spread = 0.00055 + (power / 100) * 0.00075
+  const elements = []
+
+  const flash = new AMap.CircleMarker({
+    center: [lng, lat],
+    radius: 16,
+    strokeColor: '#ffffff',
+    strokeWeight: 2,
+    strokeOpacity: 0.95,
+    fillColor: palette[0],
+    fillOpacity: 0.5,
+    zIndex: 190,
+  })
+  map.add(flash)
+  elements.push(flash)
+
+  const sparks = []
+  for (let i = 0; i < sparkCount; i++) {
+    const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.25
+    const color = palette[i % palette.length]
+    const dot = new AMap.CircleMarker({
+      center: [lng, lat],
+      radius: 5 + (i % 3) * 2,
+      strokeColor: '#ffffff',
+      strokeWeight: 1,
+      strokeOpacity: 0.9,
+      fillColor: color,
+      fillOpacity: 0.95,
+      zIndex: 191,
+    })
+    map.add(dot)
+    elements.push(dot)
+    sparks.push({ dot, angle, dist: spread * (0.75 + Math.random() * 0.45) })
+  }
+
+  let frame = 0
+  const totalFrames = 26
+  const timer = setInterval(() => {
+    frame += 1
+    const t = frame / totalFrames
+    const ease = 1 - Math.pow(1 - t, 3)
+
+    flash.setRadius(16 + ease * 58)
+    flash.setOptions({
+      strokeOpacity: Math.max(0, 0.9 * (1 - t)),
+      fillOpacity: Math.max(0, 0.4 * (1 - t)),
+    })
+
+    for (const sp of sparks) {
+      const nextLng = lng + Math.cos(sp.angle) * sp.dist * ease
+      const nextLat = lat + Math.sin(sp.angle) * sp.dist * ease * 0.8
+      sp.dot.setCenter([nextLng, nextLat])
+      sp.dot.setOptions({
+        fillOpacity: Math.max(0, 1 - t * 0.95),
+        strokeOpacity: Math.max(0, 0.9 * (1 - t)),
+      })
+    }
+
+    if (frame >= totalFrames) {
+      clearInterval(timer)
+      try {
+        map.remove(elements)
+      } catch {
+        // ignore if map destroyed
+      }
+    }
+  }, 65)
+
+  flyTo(map, { lng, lat, zoom: 17.8, pitch: 60 })
+}
+
 /** 添加情绪热力图图层 */
 export function addHeatmapLayer(map, data) {
   const heatmap = new AMap.HeatMap(map, {

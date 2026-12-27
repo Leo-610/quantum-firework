@@ -5,6 +5,7 @@ import {
   addLandmarkMarkers,
   addEmotionPillar,
   addEmberMarkers,
+  addFireworkBurst,
   addHeatmapLayer,
   flyTo,
   enableCoordPicker,
@@ -158,5 +159,12 @@ export function useMap(containerId) {
     pillarsRef.current.clear()
   }, [])
 
-  return { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars }
+  // 电子喇叭绽放量子烟火
+  const launchFirework = useCallback(({ lng, lat, power = 70 }) => {
+    if (!mapRef.current) return
+    if (typeof lng !== 'number' || typeof lat !== 'number') return
+    addFireworkBurst(mapRef.current, { lng, lat, power })
+  }, [])
+
+  return { mapRef, buildingsRef, plantEmotion, removeEmotionPillar, clearEmotionPillars, launchFirework }
 }

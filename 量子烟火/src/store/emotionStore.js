@@ -4,7 +4,55 @@ import { isDemoMode, buildDemoPlants } from '../utils/demoMode'
 
 const LEGACY_KEY = 'qf_plants'
 const STORAGE_KEY = `qf_plants_${SCENE_ID}`
+const META_KEY = `qf_energy_meta_${SCENE_ID}`
 const DEMO_ACTIVE = isDemoMode()
+
+const DEFAULT_META = {
+  energyPoints: 0,
+  areaEnergy: {},
+  stressLogs: [],
+}
+
+function buildDemoMeta() {
+  return {
+    energyPoints: 135,
+    areaEnergy: SCENE_ID === 'community'
+      ? { '元大都公园': 65, '京张遗址公园': 40, '明光村小区': 30 }
+      : { '思源楼': 55, '操场': 45, '图书馆': 35 },
+    stressLogs: [
+      { id: 'demo-s1', before: 4, after: 2, delta: 2, mode: 'shout', areaName: SCENE_ID === 'community' ? '元大都公园' : '操场', timestamp: new Date(Date.now() - 7200_000).toISOString() },
+      { id: 'demo-s2', before: 4, after: 3, delta: 1, mode: 'kid', areaName: SCENE_ID === 'community' ? '明光村小区' : '思源楼', timestamp: new Date(Date.now() - 3600_000).toISOString() },
+    ],
+  }
+}
+
+function safeLoadMeta() {
+  if (DEMO_ACTIVE) return buildDemoMeta()
+  try {
+    const raw = localStorage.getItem(META_KEY)
+    if (!raw) return { ...DEFAULT_META }
+    const parsed = JSON.parse(raw)
+    return {
+      energyPoints: Number(parsed.energyPoints) || 0,
+      areaEnergy: parsed.areaEnergy && typeof parsed.areaEnergy === 'object' ? parsed.areaEnergy : {},
+      stressLogs: Array.isArray(parsed.stressLogs) ? parsed.stressLogs : [],
+    }
+  } catch {
+    return { ...DEFAULT_META }
+  }
+}
+
+function persistMeta(meta) {
+  if (DEMO_ACTIVE) return
+  localStorage.setItem(META_KEY, JSON.stringify(meta))
+}
+
+export function getRoleBadge(points = 0) {
+  if (points >= 120) return { title: '量子守夜人', emoji: '🌌', next: null }
+  if (points >= 60) return { title: '片区点亮者', emoji: '✨', next: 120 }
+  if (points >= 25) return { title: '烟火燃放官', emoji: '🎆', next: 60 }
+  return { title: '微光初遇', emoji: '🌱', next: 25 }
+}
 
 function safeLoadPlants() {
   if (DEMO_ACTIVE) {
@@ -40,10 +88,17 @@ function toHeatmapPoints(plants) {
     .map(p => ({ lng: p.lng, lat: p.lat, count: 1 }))
 }
 
-/** 情绪状态：植物、打卡记录、热力图数据（按场景隔离存储） */
+/** 情绪状态：植物、打卡记录、热力图、烟火能量值与压力前后测（按场景隔离存储） */
+const initialMeta = safeLoadMeta()
+
 export const useEmotionStore = create((set, get) => ({
   // 已种下的情绪植物列表 [{id, lat, lng, locationId, locationName, locationMode, plantType, color, glow, echoText, timestamp}]
   plants: safeLoadPlants(),
+
+  // 烟火能量值 & 片区能量分布 & 压力前后测记录
+  energyPoints: initialMeta.energyPoints,
+  areaEnergy: initialMeta.areaEnergy,
+  stressLogs: initialMeta.stressLogs,
 
   // 是否处于 ?demo=1 演示模式
   isDemo: DEMO_ACTIVE,
@@ -107,5 +162,37 @@ export const useEmotionStore = create((set, get) => ({
   loadPlantsToHeatmap: () => {
     const { plants } = get()
     set({ heatmapData: toHeatmapPoints(plants) })
+  },
+
+  addEnergy: (points = 10, areaName = '') => {
+    const delta = Math.max(0, Number(points) || 0)
+    const energyPoints = get().energyPoints + delta
+    const areaEnergy = { ...get().areaEnergy }
+    if (areaName && areaName !== '未关联地点') {
+      areaEnergy[areaName] = (areaEnergy[areaName] || 0) + delta
+    }
+    const stressLogs = get().stressLogs
+    persistMeta({ energyPoints, areaEnergy, stressLogs })
+    set({ energyPoints, areaEnergy })
+  },
+
+  recordStressCheck: ({ before, after, mode = 'inner', areaName = '' }) => {
+    const b = Math.max(1, Math.min(5, Number(before) || 3))
+    const a = Math.max(1, Math.min(5, Number(after) || 2))
+    const entry = {
+      id: Date.now(),
+      before: b,
+      after: a,
+      delta: b - a,
+      mode,
+      areaName: areaName || '未关联地点',
+      timestamp: new Date().toISOString(),
+    }
+    const stressLogs = [...get().stressLogs.slice(-29), entry]
+    const energyPoints = get().energyPoints
+    const areaEnergy = get().areaEnergy
+    persistMeta({ energyPoints, areaEnergy, stressLogs })
+    set({ stressLogs })
+    return entry
   },
 }))
