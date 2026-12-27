@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react'
-import { Flame, Trophy, ChevronDown, TrendingDown, Globe2, Heart } from 'lucide-react'
+import { Flame, Trophy, ChevronDown, TrendingDown, Globe2, Heart, X } from 'lucide-react'
 import { useEmotionStore, getRoleBadge } from '../../store/emotionStore'
 import { campus, SCENE_ID } from '../../config/campus'
 
@@ -7,9 +7,9 @@ const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
 /**
  * 「全校/社区真实片区烟火战力 PK 榜 + 公益实效看板 + 个人角色勋章」
- * - 默认折叠显示个人勋章与实时平均降压数据，展开即可查看全校/社区实时聚合战力 PK 与公益实效总览
+ * - 默认展开显示完整 3 格公益实效看板与片区战力 PK 进度条；支持 inDrawer 悬浮模式
  */
-export default function EnergyBadgeBar() {
+export default function EnergyBadgeBar({ inDrawer = false, onClose }) {
   const energyPoints = useEmotionStore(s => s.energyPoints)
   const areaEnergy = useEmotionStore(s => s.areaEnergy)
   const stressLogs = useEmotionStore(s => s.stressLogs)
@@ -52,13 +52,19 @@ export default function EnergyBadgeBar() {
   const maxAreaPoints = mergedAreas[0]?.points || 1
 
   return (
-    <div className="rounded-xl border border-amber-400/25 bg-gradient-to-r from-cyan-950/45 via-slate-950/60 to-amber-950/35 px-3 py-2.5">
-      <button
-        type="button"
-        onClick={() => setOpen(v => !v)}
-        className="w-full flex items-center justify-between gap-2 text-left"
-      >
-        <div className="flex items-center gap-2 min-w-0">
+    <div
+      className={`rounded-xl border border-amber-400/25 px-3 py-2.5 ${
+        inDrawer
+          ? 'bg-gradient-to-br from-cyan-950/92 via-slate-950/95 to-amber-950/85 shadow-2xl backdrop-blur-xl'
+          : 'bg-gradient-to-r from-cyan-950/45 via-slate-950/60 to-amber-950/35'
+      }`}
+    >
+      <div className="w-full flex items-center justify-between gap-2 text-left">
+        <button
+          type="button"
+          onClick={() => { if (!inDrawer) setOpen(v => !v) }}
+          className="flex-1 flex items-center gap-2 min-w-0 text-left"
+        >
           <span className="text-base leading-none">{badge.emoji}</span>
           <div className="min-w-0">
             <p className="text-xs font-mono font-bold text-amber-200 truncate">
@@ -72,14 +78,32 @@ export default function EnergyBadgeBar() {
                     : `点亮${campus.shortName}片区战力 · 喊烟火/小学生解压/采摘均可加分`)}
             </p>
           </div>
-        </div>
-        <ChevronDown
-          size={14}
-          className={`shrink-0 text-amber-300/65 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
+        </button>
+        {inDrawer ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-lg text-amber-300/75 hover:text-amber-100 hover:bg-amber-500/15 transition-colors shrink-0"
+            aria-label="收起烟火战力榜"
+          >
+            <X size={15} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(v => !v)}
+            className="p-0.5 text-amber-300/65 hover:text-amber-200 shrink-0"
+            aria-label="展开或收起烟火战力榜"
+          >
+            <ChevronDown
+              size={14}
+              className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+            />
+          </button>
+        )}
+      </div>
 
-      {open && (
+      {(inDrawer || open) && (
         <div className="mt-2.5 pt-2.5 border-t border-amber-400/15 space-y-2.5 text-[11px]">
           {/* 全校/社区公益实效聚合卡片 */}
           {cloudStats && (

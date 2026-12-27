@@ -4,6 +4,7 @@ import { Flame, Trophy, AlertTriangle, ThumbsUp, MapPin, ChevronDown, ChevronUp,
 import { campus, SCENE_ID } from '../../config/campus'
 import { useFoodStore } from '../../store/foodStore'
 import { useWorldStore } from '../../store/worldStore'
+import EnergyBadgeBar from '../InnerWorld/EnergyBadgeBar'
 
 const VOTES_KEY = `qf_roast_votes_${SCENE_ID}`
 
@@ -340,13 +341,17 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
   )
 }
 
-/** 右侧悬浮按钮（位于音乐键正上方）+ 弹出式完整吐槽排行榜 */
+/** 右侧悬浮按钮（位于音乐键正上方）+ 按里/表世界智能切换专属榜单（里世界：片区烟火战力 PK 榜；表世界：吐槽排行榜） */
 export function RoastLeaderboardFab({ isMobile = false }) {
   const [open, setOpen] = useState(false)
+  const world = useWorldStore(s => s.world)
   const isGardenOpen = useWorldStore(s => s.isGardenOpen)
   const openOuterAtPlace = useWorldStore(s => s.openOuterAtPlace)
 
   if (isGardenOpen) return null
+
+  const isInner = world === 'inner'
+  const fabLabel = isInner ? '片区烟火战力榜' : '吐槽排行榜'
 
   return (
     <div
@@ -358,23 +363,28 @@ export function RoastLeaderboardFab({ isMobile = false }) {
           : '76px',
       }}
     >
-      <AnimatePresence>
+      <AnimatePresence mode="wait">
         {open && (
           <motion.div
+            key={world}
             initial={{ opacity: 0, y: 12, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 10, scale: 0.96 }}
             transition={{ duration: 0.2 }}
             className="pointer-events-auto w-[min(calc(100vw-24px),22rem)]"
           >
-            <RoastLeaderboard
-              inDrawer
-              onClose={() => setOpen(false)}
-              onPickCanteen={(canteenId) => {
-                openOuterAtPlace(canteenId)
-                setOpen(false)
-              }}
-            />
+            {isInner ? (
+              <EnergyBadgeBar inDrawer onClose={() => setOpen(false)} />
+            ) : (
+              <RoastLeaderboard
+                inDrawer
+                onClose={() => setOpen(false)}
+                onPickCanteen={(canteenId) => {
+                  openOuterAtPlace(canteenId)
+                  setOpen(false)
+                }}
+              />
+            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -382,11 +392,13 @@ export function RoastLeaderboardFab({ isMobile = false }) {
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
-        aria-label={open ? '收起吐槽排行榜' : '打开吐槽排行榜'}
-        title="吐槽排行榜"
+        aria-label={open ? `收起${fabLabel}` : `打开${fabLabel}`}
+        title={fabLabel}
         className={`pointer-events-auto w-12 h-12 rounded-full flex items-center justify-center transition-all duration-200 shadow-lg overflow-hidden ${
           open
-            ? 'border border-amber-300/80 bg-orange-600/85 text-white shadow-[0_0_18px_rgba(255,107,53,0.45)]'
+            ? (isInner
+                ? 'border border-cyan-300/80 bg-cyan-600/85 text-white shadow-[0_0_18px_rgba(15,240,252,0.45)]'
+                : 'border border-amber-300/80 bg-orange-600/85 text-white shadow-[0_0_18px_rgba(255,107,53,0.45)]')
             : 'hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80'
         }`}
       >
@@ -395,7 +407,7 @@ export function RoastLeaderboardFab({ isMobile = false }) {
         ) : (
           <img
             src="/roast-rank-icon.png"
-            alt="吐槽排行榜"
+            alt={fabLabel}
             width={48}
             height={48}
             draggable={false}
