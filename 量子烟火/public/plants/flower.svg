@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#3b0d30" stop-opacity="0.82"/>
+      <stop offset="55%" stop-color="#0c1026" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="52%" r="45%">
+      <stop offset="0%" stop-color="#ff9ec4" stop-opacity="0.5"/>
+      <stop offset="60%" stop-color="#c084fc" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#c084fc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pOuter" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fff1f2"/>
+      <stop offset="45%" stop-color="#f472b6"/>
+      <stop offset="100%" stop-color="#701a75"/>
+    </linearGradient>
+    <linearGradient id="pInner" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="50%" stop-color="#fbcfe8"/>
+      <stop offset="100%" stop-color="#db2777"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="128" cy="132" r="96" fill="url(#aura)"/>
+  <!-- Stem & glowing base -->
+  <path d="M128 164 C128 188 122 204 114 218" stroke="#6ee7b7" stroke-width="3.5" stroke-linecap="round" stroke-opacity="0.75"/>
+  <ellipse cx="128" cy="182" rx="54" ry="12" fill="#f472b6" fill-opacity="0.18" filter="url(#glow)"/>
+  <!-- Outer lotus petals -->
+  <path d="M128 172 C84 168 46 138 52 102 C78 106 106 126 128 166 Z" fill="url(#pOuter)" fill-opacity="0.85" stroke="#fbcfe8" stroke-opacity="0.5"/>
+  <path d="M128 172 C172 168 210 138 204 102 C178 106 150 126 128 166 Z" fill="url(#pOuter)" fill-opacity="0.85" stroke="#fbcfe8" stroke-opacity="0.5"/>
+  <path d="M128 168 C92 146 72 98 92 64 C112 82 124 118 128 164 Z" fill="url(#pOuter)" fill-opacity="0.92" stroke="#ffe4e6" stroke-opacity="0.65"/>
+  <path d="M128 168 C164 146 184 98 164 64 C144 82 132 118 128 164 Z" fill="url(#pOuter)" fill-opacity="0.92" stroke="#ffe4e6" stroke-opacity="0.65"/>
+  <!-- Center luminous petal -->
+  <path d="M128 50 C152 84 156 134 128 172 C100 134 104 84 128 50 Z" fill="url(#pInner)" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.4" filter="url(#glow)"/>
+  <!-- Golden stamen core -->
+  <circle cx="128" cy="136" r="10" fill="#fde047" fill-opacity="0.85" filter="url(#glow)"/>
+  <circle cx="118" cy="120" r="2.5" fill="#fef08a"/>
+  <circle cx="138" cy="120" r="2.5" fill="#fef08a"/>
+  <circle cx="128" cy="112" r="3" fill="#ffffff"/>
+  <!-- Fireflies -->
+  <circle cx="72" cy="74" r="2.5" fill="#0ff0fc" filter="url(#glow)"/>
+  <circle cx="186" cy="78" r="2.8" fill="#fde047" filter="url(#glow)"/>
+  <circle cx="192" cy="158" r="2" fill="#fbcfe8"/>
+</svg>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="52%" r="55%">
+      <stop offset="0%" stop-color="#2e1065" stop-opacity="0.85"/>
+      <stop offset="55%" stop-color="#0b1126" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="56%" r="42%">
+      <stop offset="0%" stop-color="#0ff0fc" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#8b5cf6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cMain" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#e0f2fe"/>
+      <stop offset="28%" stop-color="#38bdf8"/>
+      <stop offset="68%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#3b0764"/>
+    </linearGradient>
+    <linearGradient id="cSide" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#c4b5fd"/>
+      <stop offset="45%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="128" cy="140" r="96" fill="url(#aura)"/>
+  <ellipse cx="128" cy="206" rx="64" ry="14" fill="#0ff0fc" fill-opacity="0.16" filter="url(#glow)"/>
+  <!-- Left & right crystal blades -->
+  <polygon points="88,200 58,128 74,98 104,132 108,200" fill="url(#cSide)" fill-opacity="0.9" stroke="#a5f3fc" stroke-opacity="0.55" stroke-width="1.2"/>
+  <polygon points="168,200 198,122 184,92 152,132 148,200" fill="url(#cSide)" fill-opacity="0.9" stroke="#c4b5fd" stroke-opacity="0.55" stroke-width="1.2"/>
+  <polygon points="62,202 42,158 58,140 82,166 86,202" fill="#6d28d9" fill-opacity="0.75" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <polygon points="194,202 214,154 198,136 174,166 170,202" fill="#6d28d9" fill-opacity="0.75" stroke="#c084fc" stroke-opacity="0.45"/>
+  <!-- Center primary crystal spire -->
+  <polygon points="128,44 156,112 146,204 110,204 100,112" fill="url(#cMain)" stroke="#e0f2fe" stroke-opacity="0.8" stroke-width="1.5" filter="url(#glow)"/>
+  <polygon points="128,44 128,204 110,204 100,112" fill="#ffffff" fill-opacity="0.16"/>
+  <polygon points="128,44 142,108 128,158 114,108" fill="#e0f2fe" fill-opacity="0.32"/>
+  <!-- Quantum stardust -->
+  <circle cx="84" cy="76" r="3" fill="#0ff0fc" filter="url(#glow)"/>
+  <circle cx="176" cy="68" r="2.5" fill="#e9d5ff" filter="url(#glow)"/>
+  <circle cx="56" cy="108" r="2" fill="#38bdf8"/>
+  <circle cx="204" cy="112" r="2.2" fill="#0ff0fc"/>
+  <circle cx="128" cy="30" r="2.4" fill="#ffffff" filter="url(#glow)"/>
+</svg>

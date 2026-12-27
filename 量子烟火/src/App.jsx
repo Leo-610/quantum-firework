@@ -7,6 +7,7 @@ import MapCanvas from './components/MapCanvas'
 import HeritageStoryCard from './components/MapCanvas/HeritageStoryCard'
 import CounselingCard from './components/MapCanvas/CounselingCard'
 import PlaceActionCard from './components/MapCanvas/PlaceActionCard'
+import FireworkOverlay from './components/MapCanvas/FireworkOverlay'
 import WorldSwitch from './components/WorldSwitch'
 import InnerWorldPanel from './components/InnerWorld'
 const OuterWorldPanel = lazy(() => import('./components/OuterWorld'))
@@ -401,6 +402,7 @@ export default function App() {
       )}
 
       <ParticleLayer world={world} isMobile={isMobile} />
+      <FireworkOverlay isMobile={isMobile} />
       {bootComplete && <SiteMusicPlayer isMobile={isMobile} />}
     </div>
 

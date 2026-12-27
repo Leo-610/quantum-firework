@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="58%">
+      <stop offset="0%" stop-color="#0f3d3e" stop-opacity="0.88"/>
+      <stop offset="58%" stop-color="#071324" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="canopy" cx="50%" cy="42%" r="48%">
+      <stop offset="0%" stop-color="#6ee7b7" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#0d9488" stop-opacity="0.82"/>
+      <stop offset="100%" stop-color="#134e4a" stop-opacity="0.4"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <ellipse cx="128" cy="206" rx="62" ry="13" fill="#34d399" fill-opacity="0.18" filter="url(#glow)"/>
+  <!-- Spirit bonsai trunk -->
+  <path d="M126 206 C126 178 118 162 128 140 C138 118 126 108 128 96" stroke="#99f6e4" stroke-opacity="0.7" stroke-width="10" stroke-linecap="round"/>
+  <path d="M126 154 C106 144 92 132 84 118" stroke="#5eead4" stroke-opacity="0.65" stroke-width="5.5" stroke-linecap="round"/>
+  <path d="M130 144 C150 134 166 122 174 108" stroke="#5eead4" stroke-opacity="0.65" stroke-width="5.5" stroke-linecap="round"/>
+  <!-- Layered luminous canopy clouds -->
+  <circle cx="88" cy="108" r="34" fill="url(#canopy)" filter="url(#glow)"/>
+  <circle cx="168" cy="104" r="36" fill="url(#canopy)" filter="url(#glow)"/>
+  <circle cx="128" cy="78" r="46" fill="url(#canopy)" stroke="#a7f3d0" stroke-opacity="0.45" stroke-width="1.2" filter="url(#glow)"/>
+  <!-- Golden spirit motes -->
+  <circle cx="104" cy="72" r="3.5" fill="#fde047" filter="url(#glow)"/>
+  <circle cx="148" cy="84" r="3" fill="#fde047" filter="url(#glow)"/>
+  <circle cx="126" cy="54" r="2.8" fill="#ffffff" filter="url(#glow)"/>
+  <circle cx="76" cy="96" r="2.5" fill="#0ff0fc"/>
+  <circle cx="182" cy="94" r="2.5" fill="#fde047"/>
+  <circle cx="96" cy="166" r="2" fill="#6ee7b7"/>
+  <circle cx="162" cy="162" r="2.2" fill="#fde047"/>
+</svg>

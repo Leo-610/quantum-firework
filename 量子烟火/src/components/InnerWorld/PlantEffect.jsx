@@ -1,31 +1,21 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { Wind, Flower2, Waves, Sun, Sparkles, Sprout, X, Undo2 } from 'lucide-react'
-
-const PLANT_ICONS = {
-  '仙人掌': Sprout,
-  '蒲公英': Wind,
-  '合欢':   Flower2,
-  '深海水草': Waves,
-  '向日葵': Sun,
-  '满天星': Sparkles,
-  '莲':     Flower2,
-}
+import { X, Undo2 } from 'lucide-react'
+import { resolvePlantVisual } from '../../constants/plantVisuals'
 
 const PLANT_RARITY = {
-  '仙人掌': 'rarity-common',
-  '蒲公英': 'rarity-common',
-  '合欢': 'rarity-rare',
-  '深海水草': 'rarity-epic',
-  '向日葵': 'rarity-rare',
-  '满天星': 'rarity-epic',
-  '莲': 'rarity-legendary',
+  crystal: 'rarity-epic',
+  flower: 'rarity-rare',
+  grass: 'rarity-common',
+  tree: 'rarity-rare',
+  mushroom: 'rarity-epic',
+  star: 'rarity-legendary',
 }
 
 /** 情绪植物种下效果卡片 */
 export default function PlantEffect({ plantData, onClose, onWithdraw }) {
-  const Icon = PLANT_ICONS[plantData.plantType] || Sprout
-  const rarityClass = PLANT_RARITY[plantData.plantType] || 'rarity-common'
+  const visual = resolvePlantVisual(plantData.plantType)
+  const rarityClass = PLANT_RARITY[visual.key] || 'rarity-rare'
   const isUnlinked = plantData.locationMode === 'unlinked'
   const locLabel = plantData.locationName || '当前片区'
 
@@ -64,26 +54,30 @@ export default function PlantEffect({ plantData, onClose, onWithdraw }) {
         />
         <motion.div
           animate={{
-            scale: [1, 1.1, 1],
+            scale: [1, 1.05, 1],
             filter: [
-              `drop-shadow(0 0 8px ${plantData.color})`,
-              `drop-shadow(0 0 20px ${plantData.color})`,
-              `drop-shadow(0 0 8px ${plantData.color})`,
+              `drop-shadow(0 0 10px ${plantData.color || visual.color})`,
+              `drop-shadow(0 0 22px ${plantData.color || visual.color})`,
+              `drop-shadow(0 0 10px ${plantData.color || visual.color})`,
             ],
           }}
-          transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="text-5xl inline-block plant-pillar"
+          transition={{ duration: 2.8, repeat: Infinity, ease: 'easeInOut' }}
+          className="inline-block plant-pillar"
         >
-          <Icon size={44} />
+          <img
+            src={visual.image}
+            alt={visual.name}
+            className="w-24 h-24 rounded-2xl object-cover border border-white/15 shadow-xl"
+          />
         </motion.div>
       </div>
 
       <div className="text-center">
-        <p className="text-xs font-mono mb-1" style={{ color: plantData.color }}>
+        <p className="text-xs font-mono mb-1" style={{ color: plantData.color || visual.color }}>
           {isUnlinked ? '✦ 已安放于私密空间' : '✦ 已在地图上种下'}
         </p>
         <p className="text-sm font-bold text-white">
-          「{plantData.plantType}」
+          「{visual.name}」
         </p>
         <p className="text-xs text-cyan-400/55 mt-1">
           {isUnlinked

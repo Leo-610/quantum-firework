@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="58%">
+      <stop offset="0%" stop-color="#0c4a6e" stop-opacity="0.88"/>
+      <stop offset="56%" stop-color="#071329" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="46%" r="46%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.5"/>
+      <stop offset="60%" stop-color="#0ff0fc" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0ff0fc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="128" cy="122" r="96" fill="url(#aura)"/>
+  <ellipse cx="128" cy="206" rx="56" ry="12" fill="#38bdf8" fill-opacity="0.2" filter="url(#glow)"/>
+  <!-- Starlight grass stems -->
+  <path d="M128 206 C116 164 98 134 78 100" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/>
+  <path d="M128 206 C140 162 158 130 180 96" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round"/>
+  <path d="M128 206 C126 156 128 112 128 68" stroke="#e0f2fe" stroke-width="3.4" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M128 206 C106 178 82 162 60 144" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M128 206 C150 178 174 162 196 144" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- 4-point glowing star blossoms -->
+  <path d="M128 40 L134 62 L156 68 L134 74 L128 96 L122 74 L100 68 L122 62 Z" fill="#ffffff" stroke="#0ff0fc" stroke-width="1.2" filter="url(#glow)"/>
+  <path d="M78 82 L82 96 L96 100 L82 104 L78 118 L74 104 L60 100 L74 96 Z" fill="#e0f2fe" filter="url(#glow)"/>
+  <path d="M180 78 L184 92 L198 96 L184 100 L180 114 L176 100 L162 96 L176 92 Z" fill="#bae6fd" filter="url(#glow)"/>
+  <path d="M60 132 L63 141 L72 144 L63 147 L60 156 L57 147 L48 144 L57 141 Z" fill="#fde047" filter="url(#glow)"/>
+  <path d="M196 132 L199 141 L208 144 L199 147 L196 156 L193 147 L184 144 L193 141 Z" fill="#fde047" filter="url(#glow)"/>
+</svg>

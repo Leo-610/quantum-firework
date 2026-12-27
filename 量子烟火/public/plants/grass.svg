@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="52%" r="56%">
+      <stop offset="0%" stop-color="#064e3b" stop-opacity="0.85"/>
+      <stop offset="56%" stop-color="#071521" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#050a18"/>
+    </radialGradient>
+    <radialGradient id="aura" cx="50%" cy="54%" r="44%">
+      <stop offset="0%" stop-color="#4ade80" stop-opacity="0.42"/>
+      <stop offset="60%" stop-color="#0ff0fc" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0ff0fc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="48%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="256" height="256" rx="36" fill="url(#bg)"/>
+  <circle cx="128" cy="138" r="96" fill="url(#aura)"/>
+  <ellipse cx="128" cy="204" rx="58" ry="12" fill="#34d399" fill-opacity="0.18" filter="url(#glow)"/>
+  <!-- Graceful bioluminescent fern & vine blades -->
+  <path d="M126 204 C104 166 72 140 58 92 C86 112 110 144 128 202 Z" fill="url(#leaf)" fill-opacity="0.88" stroke="#a7f3d0" stroke-opacity="0.5"/>
+  <path d="M130 204 C154 164 184 134 202 88 C174 108 148 142 128 202 Z" fill="url(#leaf)" fill-opacity="0.88" stroke="#6ee7b7" stroke-opacity="0.5"/>
+  <path d="M128 204 C112 150 112 96 132 50 C148 92 146 146 128 204 Z" fill="url(#leaf)" stroke="#d1fae5" stroke-opacity="0.8" stroke-width="1.4" filter="url(#glow)"/>
+  <path d="M124 204 C90 182 62 170 46 148 C72 154 102 172 126 204 Z" fill="#059669" fill-opacity="0.78"/>
+  <path d="M132 204 C166 182 194 170 210 148 C184 154 154 172 130 204 Z" fill="#059669" fill-opacity="0.78"/>
+  <!-- Glowing turquoise dewdrop orbs -->
+  <circle cx="88" cy="112" r="5" fill="#0ff0fc" filter="url(#glow)"/>
+  <circle cx="170" cy="108" r="4.5" fill="#a7f3d0" filter="url(#glow)"/>
+  <circle cx="132" cy="70" r="4" fill="#ffffff" filter="url(#glow)"/>
+  <circle cx="72" cy="74" r="2.2" fill="#6ee7b7"/>
+  <circle cx="188" cy="72" r="2.2" fill="#0ff0fc"/>
+</svg>
