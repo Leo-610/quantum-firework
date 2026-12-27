@@ -152,6 +152,29 @@ export const useEmotionStore = create((set, get) => ({
     set({ plants })
   },
 
+  /** 给情绪花圃中的植物浇水（0 萌芽 → 1 抽枝 → 2 盛放） */
+  waterPlant: (id) => {
+    let nextStage = 0
+    const plants = get().plants.map(p => {
+      if (p.id !== id) return p
+      const curr = Number(p.growthStage) || 0
+      nextStage = Math.min(2, curr + 1)
+      return { ...p, growthStage: nextStage, lastWateredAt: new Date().toISOString() }
+    })
+    persistPlants(plants)
+    set({ plants })
+    return nextStage
+  },
+
+  /** 采摘盛放植物，转化为一缕微光种子 */
+  harvestPlant: (id) => {
+    const plants = get().plants.map(p =>
+      p.id === id ? { ...p, harvested: true, harvestedAt: new Date().toISOString() } : p
+    )
+    persistPlants(plants)
+    set({ plants })
+  },
+
   clearPlants: () => {
     if (!DEMO_ACTIVE) {
       localStorage.removeItem(STORAGE_KEY)

@@ -87,6 +87,7 @@ export function buildDemoPlants() {
     ...item,
     id: `demo-${CAMPUS_ID}-${i + 1}`,
     demo: true,
+    growthStage: i % 3,
     timestamp: new Date(now - (samples.length - i) * 3600 * 1000 * 6).toISOString(),
   }))
 }

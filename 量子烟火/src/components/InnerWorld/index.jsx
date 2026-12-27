@@ -22,6 +22,7 @@ import EngineTracePill from './EngineTracePill'
 import EnergyBadgeBar from './EnergyBadgeBar'
 import { StressPreCheck, StressPostCheck } from './StressCheckBar'
 import ShoutFireworkCard from './ShoutFireworkCard'
+import EmotionGardenPlot from './EmotionGardenPlot'
 
 const UNLINKED_LOC_ID = 'unlinked'
 
@@ -66,6 +67,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [stressAfter, setStressAfter] = useState(null)
   const [showPostCheck, setShowPostCheck] = useState(false)
   const [helperInviteOpen, setHelperInviteOpen] = useState(false)
+  const [helperCustomHint, setHelperCustomHint] = useState('')
   const [ephemeralMode, setEphemeralMode] = useState(false)
   const [capsuleMode, setCapsuleMode] = useState(false)
   const [privacyExpanded, setPrivacyExpanded] = useState(false)
@@ -283,7 +285,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
         {[
           { id: 'kid', label: '🧒 小学生答', desc: '脑洞降维解压' },
           { id: 'shout', label: '📣 喊出烟火', desc: '分贝炸开烟火' },
-          { id: 'gentle', label: '🌿 温柔陪伴', desc: '慢聊种下植物' },
+          { id: 'gentle', label: '🌿 情绪花圃', desc: '温柔陪伴·种花' },
         ].map(tab => {
           const active = releaseMode === tab.id
           return (
@@ -382,6 +384,16 @@ export default function InnerWorldPanel({ isMobile = false }) {
           ))}
         </div>
       </div>
+
+      {/* 模式 C（温柔陪伴 · 情绪花圃）：校园/社区专属 3×3 秘密情绪花圃 + 4 秒呼吸浇水 + 盛放采摘微光 */}
+      {releaseMode === 'gentle' && (
+        <EmotionGardenPlot
+          onHarvestToHelper={(hint) => {
+            setHelperCustomHint(hint)
+            setHelperInviteOpen(true)
+          }}
+        />
+      )}
 
       {/* 模式 A：电子喇叭喊出量子烟火 | 模式 B/C：小学生神回复 / 温柔轻倾诉 */}
       {releaseMode === 'shout' ? (
@@ -626,12 +638,13 @@ export default function InnerWorldPanel({ isMobile = false }) {
         forceCompose={helperInviteOpen}
         helperPromptHint={
           helperInviteOpen
-            ? `有人刚在「${isUnlinked ? campus.shortName : currentLocName}」卸下了一点日常紧绷，写一句轻松的鼓励送给下一位路过这里的人吧（你无需承受任何负面原文）。`
+            ? (helperCustomHint || `有人刚在「${isUnlinked ? campus.shortName : currentLocName}」卸下了一点日常紧绷，写一句轻松的鼓励送给下一位路过这里的人吧（你无需承受任何负面原文）。`)
             : ''
         }
         onGlimmerSent={() => {
           addEnergy(15, isUnlinked ? '' : currentLocName)
           setHelperInviteOpen(false)
+          setHelperCustomHint('')
         }}
       />
 
