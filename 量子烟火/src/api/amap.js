@@ -18,7 +18,7 @@ export { CAMPUS_LANDMARKS, CAMPUS_LANDMARKS as BJTU_LANDMARKS } from '../config/
  */
 const _buildingsCache = {}
 
-/** 初始化高德地图 */
+/** 初始化高德地图（兼容 WebGL 偶发降级，确保地标与暗色主题稳定加载） */
 export function initAMap(containerId) {
   return new Promise((resolve, reject) => {
     if (typeof AMap === 'undefined') {
@@ -32,21 +32,45 @@ export function initAMap(containerId) {
       rotation: CAMPUS_MAP.rotation,
       zoom: CAMPUS_MAP.zoom,
       center: CAMPUS_MAP.center,
-      mapStyle: 'amap://styles/dark',
+      mapStyle: WORLD_STYLES.inner.mapStyle,
       showLabel: true,
       labelzIndex: 130,
       features: ['bg', 'road', 'building', 'point'],
     })
 
-    // 预创建两个世界的 Buildings 实例，后续切换只做 add/remove
-    _buildingsCache['outer'] = createBuildings('outer')
-    _buildingsCache['inner'] = createBuildings('inner')
-    map.add(_buildingsCache['outer'])
+    // 预创建两个世界的 Buildings 实例（若浏览器 WebGL 降级为 2D，不阻断主流程）
+    let activeBuildings = null
+    try {
+      _buildingsCache['outer'] = createBuildings('outer')
+      _buildingsCache['inner'] = createBuildings('inner')
+      activeBuildings = _buildingsCache['inner']
+      map.add(activeBuildings)
+    } catch (e) {
+      console.warn('3D 建筑图层创建降级（可能受浏览器 WebGL 限制）:', e?.message || e)
+    }
 
-    applyCampusBounds(map)
+    try {
+      applyCampusBounds(map)
+    } catch {
+      // ignore bounds error
+    }
 
-    map.on('complete', () => resolve({ map, buildings: _buildingsCache['outer'] }))
-    map.on('error', (e) => reject(e))
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      resolve({ map, buildings: activeBuildings })
+    }
+
+    map.on('complete', finish)
+    map.on('error', (e) => {
+      if (!settled) {
+        console.warn('高德地图加载告警:', e)
+        finish()
+      }
+    })
+    // 防止网络波动导致 complete 长时间不触发
+    setTimeout(finish, 3000)
   })
 }
 
@@ -112,16 +136,21 @@ export function setWorldStyle(map, oldBuildings, world) {
   const style = WORLD_STYLES[world] ?? WORLD_STYLES.outer
   map.setMapStyle(style.mapStyle)
 
-  // 移除旧图层（不销毁，留在缓存备用）
-  if (oldBuildings) {
-    map.remove(oldBuildings)
-  }
+  try {
+    // 移除旧图层（不销毁，留在缓存备用）
+    if (oldBuildings) {
+      map.remove(oldBuildings)
+    }
 
-  // 从缓存取出对应世界的 Buildings，不存在才新建
-  const buildings = _buildingsCache[world] ?? createBuildings(world)
-  _buildingsCache[world] = buildings
-  map.add(buildings)
-  return buildings
+    // 从缓存取出对应世界的 Buildings，不存在才新建
+    const buildings = _buildingsCache[world] ?? createBuildings(world)
+    _buildingsCache[world] = buildings
+    map.add(buildings)
+    return buildings
+  } catch (e) {
+    console.warn('切换 3D 建筑配色降级:', e?.message || e)
+    return oldBuildings || null
+  }
 }
 
 /** 添加地标标记（POI 坐标更新后调用） */
