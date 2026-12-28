@@ -19,7 +19,6 @@ import PlantCodex from './PlantCodex'
 import GlimmerPoolCard from './GlimmerPoolCard'
 import TimeCapsuleCard from './TimeCapsuleCard'
 import EngineTracePill from './EngineTracePill'
-import EnergyBadgeBar from './EnergyBadgeBar'
 import { StressPreCheck, StressPostCheck } from './StressCheckBar'
 import ShoutFireworkCard from './ShoutFireworkCard'
 import EmotionGardenPlot from './EmotionGardenPlot'
@@ -309,9 +308,6 @@ export default function InnerWorldPanel({ isMobile = false }) {
           </div>
         </div>
       </div>
-
-      {/* 去污名化片区烟火能量值 & 压力量化统计 */}
-      <EnergyBadgeBar />
 
       {/* 3 个一眼看懂的释压玩法入口（0 提示即上手） */}
       <div className="grid grid-cols-3 gap-1.5">

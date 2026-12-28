@@ -12,7 +12,6 @@ import StyleRewriter from './StyleRewriter'
 import OuterFoodDisclaimer, { FoodResultNotice } from './OuterFoodDisclaimer'
 import QuantumEmberCard from './QuantumEmberCard'
 import ShareCardGenerator from './ShareCardGenerator'
-import RoastLeaderboard from './RoastLeaderboard'
 import Sigil from '../Sigil'
 
 const CANTEENS = CAMPUS_CANTEENS.map(c => ({ ...c, Icon: Building2 }))
@@ -123,9 +122,6 @@ export default function OuterWorldPanel({ isMobile = false }) {
 
       {/* 量子纠缠 · 烟火余烬（承接里世界情绪着陆） */}
       <QuantumEmberCard onPickPlace={setSelectedCanteen} />
-
-      {/* 表世界 · 吐槽排行榜（热梗榜 / 避坑踩雷 / 性价比红榜） */}
-      <RoastLeaderboard onPickCanteen={setSelectedCanteen} />
 
       {/* 食堂/烟火点选择 */}
       <div>

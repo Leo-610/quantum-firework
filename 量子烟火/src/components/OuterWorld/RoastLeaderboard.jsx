@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Flame, Trophy, AlertTriangle, ThumbsUp, MapPin, ChevronDown, ChevronUp, X } from 'lucide-react'
 import { campus, SCENE_ID } from '../../config/campus'
@@ -347,6 +347,12 @@ export function RoastLeaderboardFab({ isMobile = false }) {
   const world = useWorldStore(s => s.world)
   const isGardenOpen = useWorldStore(s => s.isGardenOpen)
   const openOuterAtPlace = useWorldStore(s => s.openOuterAtPlace)
+
+  useEffect(() => {
+    const onOpenRank = () => setOpen(true)
+    window.addEventListener('qf-open-rank', onOpenRank)
+    return () => window.removeEventListener('qf-open-rank', onOpenRank)
+  }, [])
 
   if (isGardenOpen) return null
 

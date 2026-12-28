@@ -58,7 +58,7 @@ export default function QuickLauncher({ isMobile = false }) {
           {topArea && (
             <button
               type="button"
-              onClick={() => openInnerWithMode('kid')}
+              onClick={() => window.dispatchEvent(new Event('qf-open-rank'))}
               className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 transition-colors cursor-pointer"
               title="点击查看完整全校/社区片区战力 PK 榜与公益实效看板"
             >
