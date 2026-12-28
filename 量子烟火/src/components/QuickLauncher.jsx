@@ -38,11 +38,13 @@ export default function QuickLauncher({ isMobile = false }) {
       transition={{ duration: 0.3 }}
       className={`absolute z-40 ${
         isMobile
-          ? 'left-3 right-3 bottom-safe'
+          ? 'left-3 right-3 bottom-3 pb-safe'
           : 'left-1/2 -translate-x-1/2 bottom-6 w-[min(92vw,540px)]'
       }`}
     >
-      <div className="glass-inner rounded-2xl border border-cyan-400/30 p-3.5 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl space-y-2.5">
+      <div className={`glass-inner rounded-2xl border border-cyan-400/30 shadow-[0_12px_40px_rgba(0,0,0,0.55)] backdrop-blur-xl ${
+        isMobile ? 'p-2.5 space-y-2' : 'p-3.5 space-y-2.5'
+      }`}>
         {/* 顶部：一句话讲透「量子烟火」 + 实时全校/社区公益实效条 */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">

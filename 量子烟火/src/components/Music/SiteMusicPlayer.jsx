@@ -60,6 +60,7 @@ export default function SiteMusicPlayer({ isMobile = false }) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [iconError, setIconError] = useState(false)
 
   const track = getMusicTrack(trackId) ?? MUSIC_LIBRARY[0]
 
@@ -283,12 +284,15 @@ export default function SiteMusicPlayer({ isMobile = false }) {
       >
         {open ? (
           <ChevronUp size={20} className="text-theme-primary" aria-hidden />
+        ) : iconError ? (
+          <ListMusic size={20} className="text-theme-primary" aria-hidden />
         ) : (
           <img
             src="/music/music-icon.png"
             alt=""
             width={48}
             height={48}
+            onError={() => setIconError(true)}
             className={`site-music-fab-icon ${fabPlaying ? 'site-music-fab-icon--playing' : ''}`}
             draggable={false}
           />

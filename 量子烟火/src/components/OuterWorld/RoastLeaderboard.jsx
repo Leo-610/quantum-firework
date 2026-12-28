@@ -344,6 +344,7 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
 /** 右侧悬浮按钮（位于音乐键正上方）+ 按里/表世界智能切换专属榜单（里世界：片区烟火战力 PK 榜；表世界：吐槽排行榜） */
 export function RoastLeaderboardFab({ isMobile = false }) {
   const [open, setOpen] = useState(false)
+  const [iconError, setIconError] = useState(false)
   const world = useWorldStore(s => s.world)
   const isGardenOpen = useWorldStore(s => s.isGardenOpen)
   const openOuterAtPlace = useWorldStore(s => s.openOuterAtPlace)
@@ -365,7 +366,7 @@ export function RoastLeaderboardFab({ isMobile = false }) {
       style={{
         right: 'max(12px, env(safe-area-inset-right))',
         bottom: isMobile
-          ? 'max(9.5rem, calc(env(safe-area-inset-bottom) + 8.5rem))'
+          ? 'max(18.5rem, calc(env(safe-area-inset-bottom) + 17.5rem))'
           : '76px',
       }}
     >
@@ -410,12 +411,18 @@ export function RoastLeaderboardFab({ isMobile = false }) {
       >
         {open ? (
           <ChevronDown size={20} />
+        ) : iconError ? (
+          <div className="w-full h-full flex flex-col items-center justify-center bg-slate-950/90 border border-amber-300/65 rounded-full text-amber-300">
+            <Trophy size={16} />
+            <span className="text-[9px] font-mono leading-none mt-0.5">榜单</span>
+          </div>
         ) : (
           <img
             src="/roast-rank-icon.png"
             alt={fabLabel}
             width={48}
             height={48}
+            onError={() => setIconError(true)}
             draggable={false}
             className="w-12 h-12 rounded-full object-cover select-none"
           />
