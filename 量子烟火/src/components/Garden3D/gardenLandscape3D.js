@@ -538,3 +538,138 @@ export function buildInstancedGrassTufts(count = 380) {
   inst.receiveShadow = true
   return inst
 }
+
+/** 9. 沙土庭院贴地细碎小鹅卵石（InstancedMesh 220 颗，还原概念图沙土颗粒细节） */
+export function buildCourtyardPebbles(count = 220) {
+  const geo = new THREE.DodecahedronGeometry(0.055, 0)
+  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, flatShading: true })
+  const matrices = []
+  const colors = []
+  const dummy = new THREE.Object3D()
+  const col = new THREE.Color()
+
+  for (let i = 0; i < count; i++) {
+    const a = i * 2.39996 + 0.8
+    const t = ((i * 29) % 100) / 100
+    const dist = 3.7 + t * 4.4
+    const x = Math.cos(a) * dist
+    const z = Math.sin(a) * dist
+    // 避开石墙内部与小溪
+    if (Math.abs(x) < 3.55 && Math.abs(z) < 3.55) continue
+    if (x > 6.5) continue
+
+    dummy.position.set(x, 0.02, z)
+    dummy.rotation.set(i * 0.4, i * 1.1, i * 0.2)
+    const sx = 0.65 + (i % 5) * 0.22
+    const sz = 0.55 + ((i * 3) % 5) * 0.2
+    dummy.scale.set(sx, 0.32, sz)
+    dummy.updateMatrix()
+    matrices.push(dummy.matrix.clone())
+
+    const shade = 0.58 + (i % 7) * 0.05
+    col.setRGB(shade, shade * 0.94, shade * 0.84)
+    colors.push(col.clone())
+  }
+
+  const inst = new THREE.InstancedMesh(geo, mat, matrices.length)
+  for (let i = 0; i < matrices.length; i++) {
+    inst.setMatrixAt(i, matrices[i])
+    inst.setColorAt(i, colors[i])
+  }
+  inst.instanceMatrix.needsUpdate = true
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true
+  inst.receiveShadow = true
+  return inst
+}
+
+/** 10. 栅栏上的可爱 3D 黄色小鸟（概念图右后方彩蛋细节） */
+export function buildFenceBird() {
+  const g = new THREE.Group()
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.42 })
+  const beakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.2 })
+
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 10), bodyMat)
+  body.scale.set(1.25, 0.92, 0.95)
+  body.castShadow = true
+  g.add(body)
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), bodyMat)
+  head.position.set(0.12, 0.09, 0)
+  g.add(head)
+
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.08, 6), beakMat)
+  beak.rotation.z = -Math.PI / 2
+  beak.position.set(0.22, 0.085, 0)
+  g.add(beak)
+
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 6), bodyMat)
+  tail.rotation.z = 1.15
+  tail.position.set(-0.18, 0.04, 0)
+  g.add(tail)
+
+  for (const ez of [-0.055, 0.055]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 6), eyeMat)
+    eye.position.set(0.17, 0.12, ez)
+    g.add(eye)
+  }
+
+  return g
+}
+
+/** 11. 午后暖金斜射丁达尔阳光光束（God Rays，仅日间可见） */
+export function buildSunbeams() {
+  const g = new THREE.Group()
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 256
+  const ctx = c.getContext('2d')
+  const grad = ctx.createLinearGradient(0, 0, 0, 256)
+  grad.addColorStop(0, 'rgba(255, 245, 195, 0.24)')
+  grad.addColorStop(0.55, 'rgba(255, 238, 170, 0.09)')
+  grad.addColorStop(1, 'rgba(255, 238, 170, 0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(0, 0, 128, 256)
+
+  const tex = new THREE.CanvasTexture(c)
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+  })
+
+  const specs = [
+    { x: 9.5, y: 7.2, z: -8.5, w: 3.4, h: 14, rz: 0.48 },
+    { x: 11.8, y: 6.8, z: -6.2, w: 2.6, h: 13, rz: 0.46 },
+    { x: 6.8, y: 7.8, z: -9.8, w: 2.4, h: 13, rz: 0.5 },
+  ]
+  for (const s of specs) {
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat)
+    plane.position.set(s.x, s.y, s.z)
+    plane.rotation.set(0.18, -0.35, s.rz)
+    g.add(plane)
+  }
+
+  return { group: g, tex }
+}
+
+/** 12. 柔和圆形微光/樱花瓣粒子贴图（彻底告别方块白点！） */
+export function createSoftPetalParticleTexture() {
+  const c = document.createElement('canvas')
+  c.width = 64
+  c.height = 64
+  const ctx = c.getContext('2d')
+  const grad = ctx.createRadialGradient(32, 32, 4, 32, 32, 28)
+  grad.addColorStop(0, 'rgba(255, 255, 255, 1)')
+  grad.addColorStop(0.55, 'rgba(255, 232, 240, 0.78)')
+  grad.addColorStop(1, 'rgba(255, 220, 235, 0)')
+  ctx.fillStyle = grad
+  ctx.beginPath()
+  ctx.ellipse(32, 32, 24, 18, 0.35, 0, Math.PI * 2)
+  ctx.fill()
+  const tex = new THREE.CanvasTexture(c)
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}

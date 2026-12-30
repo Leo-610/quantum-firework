@@ -40,6 +40,10 @@ import {
   buildWildflowerClusters,
   buildMiniLantern,
   buildInstancedGrassTufts,
+  buildCourtyardPebbles,
+  buildFenceBird,
+  buildSunbeams,
+  createSoftPetalParticleTexture,
 } from './gardenLandscape3D'
 
 const PLOT_SPACING = 2.08
@@ -400,6 +404,24 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
   fRight.position.set(5.7, 0, -5.35)
   scene.add(fRight)
 
+  // 概念图同款：左前斜向矮栅栏 + 后景草坡错落小栅栏 + 右后栅栏上的可爱小黄鸟
+  const fSideLeft = buildDetailedWoodenFence(3.8, 4, woodTex)
+  fSideLeft.position.set(-9.6, 0, -2.9)
+  fSideLeft.rotation.y = 0.52
+  scene.add(fSideLeft)
+
+  for (const [fx, fz, flen] of [[-1.6, -8.8, 2.2], [2.4, -8.6, 2.4], [6.4, -9.2, 2.0]]) {
+    const fBack = buildDetailedWoodenFence(flen, 3, woodTex)
+    fBack.position.set(fx, 0, fz)
+    fBack.scale.setScalar(0.82)
+    scene.add(fBack)
+  }
+
+  const fenceBird = buildFenceBird()
+  fenceBird.position.set(5.2, 0.78, -5.35)
+  fenceBird.rotation.y = -0.35
+  scene.add(fenceBird)
+
   for (const [lx, lz] of [[-4.35, -3.75], [4.35, -3.75], [-4.35, 3.75], [4.35, 3.75]]) {
     const lantern = buildDetailedStoneLantern(stoneTex)
     lantern.position.set(lx, 0.02, lz)
@@ -437,8 +459,13 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
   scene.add(cottageGroup)
 
   scene.add(buildBorderFlowerHedges(borderHalf))
-  scene.add(buildInstancedGrassTufts(lod === 'low' ? 180 : 380))
-  scene.add(buildWildflowerClusters(lod === 'low' ? 20 : 38))
+  scene.add(buildInstancedGrassTufts(lod === 'low' ? 240 : 520))
+  scene.add(buildCourtyardPebbles(lod === 'low' ? 110 : 220))
+  scene.add(buildWildflowerClusters(lod === 'low' ? 22 : 42))
+
+  // 午后暖金斜射丁达尔阳光光束（仅日间可见）
+  const { group: sunbeamsGroup, tex: sunbeamTex } = buildSunbeams()
+  scene.add(sunbeamsGroup)
 
   // 3D 飞舞彩蝶（环绕花圃盘旋扇翅）
   const butterflies = []
@@ -466,17 +493,25 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
   }
   scene.add(cloudsGroup)
 
-  // 氛围微光粒子（日间花瓣/微光，夜间萤火虫）
-  const moteCount = 75
+  // 氛围微光粒子（柔光樱花瓣/阳光微尘，彻底消除方块白点！）
+  const moteCount = 68
   const motePositions = new Float32Array(moteCount * 3)
   for (let i = 0; i < moteCount; i++) {
     motePositions[i * 3] = (Math.random() - 0.5) * 18
-    motePositions[i * 3 + 1] = 0.5 + Math.random() * 4.8
+    motePositions[i * 3 + 1] = 0.5 + Math.random() * 5.2
     motePositions[i * 3 + 2] = (Math.random() - 0.5) * 18
   }
   const moteGeo = new THREE.BufferGeometry()
   moteGeo.setAttribute('position', new THREE.BufferAttribute(motePositions, 3))
-  const moteMat = new THREE.PointsMaterial({ color: 0xfef08a, size: 0.16, transparent: true, opacity: 0.8 })
+  const moteTex = createSoftPetalParticleTexture()
+  const moteMat = new THREE.PointsMaterial({
+    map: moteTex,
+    color: 0xffd6e7,
+    size: 0.28,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  })
   const motes = new THREE.Points(moteGeo, moteMat)
   scene.add(motes)
 
@@ -645,6 +680,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
     setTimeTheme(mode = 'day') {
       const isNight = mode === 'night'
       cloudsGroup.visible = !isNight
+      sunbeamsGroup.visible = !isNight
       skyDomeMat.map = isNight ? nightSkyTex : daySkyTex
       skyDomeMat.needsUpdate = true
       if (isNight) {
@@ -660,7 +696,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
         nightLampLight.intensity = 3.6
         cottageWinMat.emissiveIntensity = 1.65
         moteMat.color.setHex(0x6ee7b7)
-        moteMat.size = 0.24
+        moteMat.size = 0.34
       } else {
         scene.background = new THREE.Color(0x9bd7ec)
         scene.fog = new THREE.FogExp2(0xd8e9cf, 0.014)
@@ -673,8 +709,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
         rimLight.intensity = 0.48
         nightLampLight.intensity = 0
         cottageWinMat.emissiveIntensity = 0.45
-        moteMat.color.setHex(0xfef08a)
-        moteMat.size = 0.16
+        moteMat.color.setHex(0xffd6e7)
+        moteMat.size = 0.28
       }
     },
     resetCamera() {
@@ -702,6 +738,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
       daySkyTex.dispose()
       nightSkyTex.dispose()
       brookWaterTex.dispose()
+      sunbeamTex.dispose()
+      moteTex.dispose()
       disposeGardenPropsCache()
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {

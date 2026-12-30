@@ -1055,64 +1055,84 @@ export function buildVineGardenArchway(woodTex) {
     g.add(rafter)
   }
 
-  // 缠绕立柱与顶梁的 3D 绿藤 + 盛开粉白蔷薇簇
+  // 缠绕立柱与顶梁的 3D 绿藤 + 细密小叶片与多瓣立体蔷薇（告别粗棱球）
   const vineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.68 })
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 })
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.58, side: THREE.DoubleSide })
+  const darkLeafMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.62, side: THREE.DoubleSide })
   const roseColors = [0xf472b6, 0xfbcfe8, 0xfff1f2, 0xfb7185]
+
+  const makeLeafCluster = (pos, scale = 1) => {
+    const cg = new THREE.Group()
+    cg.position.copy(pos)
+    for (let j = 0; j < 4; j++) {
+      const a = (Math.PI * 2 * j) / 4 + pos.y
+      const lf = new THREE.Mesh(new THREE.CircleGeometry(0.085 * scale, 6), j % 2 === 0 ? leafMat : darkLeafMat)
+      lf.scale.set(1.45, 0.72, 1)
+      lf.position.set(Math.cos(a) * 0.06 * scale, (j % 2) * 0.03, Math.sin(a) * 0.06 * scale)
+      lf.rotation.set(0.6 + (j % 2) * 0.4, a, 0.3)
+      cg.add(lf)
+    }
+    return cg
+  }
+
+  const makeMiniRose = (pos, colorHex) => {
+    const rg = new THREE.Group()
+    rg.position.copy(pos)
+    const rMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      emissive: 0xbe185d,
+      emissiveIntensity: 0.16,
+      roughness: 0.42,
+    })
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), rMat)
+    rg.add(core)
+    for (let p = 0; p < 5; p++) {
+      const pa = (Math.PI * 2 * p) / 5
+      const pet = new THREE.Mesh(new THREE.SphereGeometry(0.038, 7, 5), rMat)
+      pet.scale.set(1.15, 0.65, 1.15)
+      pet.position.set(Math.cos(pa) * 0.045, 0.008, Math.sin(pa) * 0.045)
+      rg.add(pet)
+    }
+    return rg
+  }
 
   for (const dir of [-1, 1]) {
     const pts = []
-    for (let k = 0; k <= 12; k++) {
-      const t = k / 12
-      const angle = t * Math.PI * 3.5 * dir
+    for (let k = 0; k <= 14; k++) {
+      const t = k / 14
+      const angle = t * Math.PI * 3.8 * dir
       pts.push(new THREE.Vector3(
-        dir * 2.15 + Math.cos(angle) * 0.24,
+        dir * 2.15 + Math.cos(angle) * 0.22,
         0.35 + t * 2.95,
-        Math.sin(angle) * 0.28
+        Math.sin(angle) * 0.26
       ))
     }
-    const vine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.032, 6, false), vineMat)
+    const vine = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.026, 6, false), vineMat)
     g.add(vine)
 
     for (let k = 2; k < pts.length; k++) {
       const p = pts[k]
-      const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.14, 0), leafMat)
-      leaf.position.copy(p)
-      g.add(leaf)
-
+      g.add(makeLeafCluster(p, 1.0))
       if (k % 2 === 0) {
-        const rose = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.095, 0),
-          new THREE.MeshStandardMaterial({
-            color: roseColors[k % roseColors.length],
-            emissive: 0xbe185d,
-            emissiveIntensity: 0.18,
-            roughness: 0.45,
-          })
-        )
-        rose.position.set(p.x + dir * 0.06, p.y + 0.04, p.z + 0.08)
-        g.add(rose)
+        g.add(makeMiniRose(
+          new THREE.Vector3(p.x + dir * 0.05, p.y + 0.03, p.z + 0.08),
+          roseColors[k % roseColors.length]
+        ))
       }
     }
   }
 
-  // 顶部蔷薇花冠簇
-  for (let i = -4; i <= 4; i++) {
-    const lx = i * 0.54
+  // 顶部繁茂绿叶花冠簇 + 多瓣粉白蔷薇
+  for (let i = -6; i <= 6; i++) {
+    const lx = i * 0.38
     const lz = Math.sin(i * 1.1) * 0.22
-    const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 1), leafMat)
-    puff.scale.set(1.25, 0.72, 1.1)
-    puff.position.set(lx, 3.52, lz)
-    puff.castShadow = true
-    g.add(puff)
-
+    g.add(makeLeafCluster(new THREE.Vector3(lx, 3.52, lz), 1.45))
+    g.add(makeLeafCluster(new THREE.Vector3(lx + 0.12, 3.44, lz - 0.15), 1.25))
     if (Math.abs(i) % 2 === 0) {
-      const fl = new THREE.Mesh(
-        new THREE.SphereGeometry(0.1, 10, 8),
-        new THREE.MeshStandardMaterial({ color: roseColors[Math.abs(i) % roseColors.length], roughness: 0.4 })
-      )
-      fl.position.set(lx + 0.08, 3.58, lz + 0.16)
-      g.add(fl)
+      g.add(makeMiniRose(
+        new THREE.Vector3(lx + 0.06, 3.56, lz + 0.22),
+        roseColors[Math.abs(i) % roseColors.length]
+      ))
     }
   }
 
@@ -1526,46 +1546,75 @@ export function buildScenicTree(scale = 1, sakura = false, woodTex) {
     g.add(bMesh)
   }
 
-  // 18 团大小错落、深浅层次渐变的蓬松花团/叶团（还原概念图饱满蓬松树冠）
-  const palette = sakura
-    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xffe4ef, 0xfecdd3]
-    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80, 0x166534]
-
-  const puffs = [
-    [0, 2.35, 0, 0.96],
-    [0.72, 1.95, 0.36, 0.74],
-    [-0.72, 2.02, 0.3, 0.76],
-    [0.2, 1.96, -0.74, 0.72],
-    [-0.44, 2.05, -0.58, 0.68],
-    [0.64, 2.1, -0.44, 0.66],
-    [-0.22, 1.88, 0.72, 0.68],
-    [0.32, 1.85, 0.68, 0.64],
-    [0.52, 2.58, 0.28, 0.64],
-    [-0.48, 2.6, 0.22, 0.64],
-    [0.18, 2.62, -0.48, 0.62],
-    [-0.36, 2.64, -0.34, 0.58],
-    [0.88, 2.25, -0.05, 0.56],
-    [-0.86, 2.28, -0.08, 0.56],
-    [0.05, 2.98, 0.14, 0.58],
-    [-0.18, 2.95, -0.18, 0.54],
-    [0.24, 2.92, -0.12, 0.52],
-    [0, 3.22, 0, 0.44],
-  ]
-  puffs.forEach(([x, y, z, r], i) => {
-    const m = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(r, 2),
-      new THREE.MeshStandardMaterial({
-        color: palette[i % palette.length],
-        emissive: sakura ? 0xbe185d : 0x064e3b,
-        emissiveIntensity: sakura ? 0.15 : 0.08,
-        roughness: 0.72,
-      })
-    )
-    m.position.set(x, y, z)
-    m.castShadow = true
-    m.receiveShadow = true
-    g.add(m)
+  // 1) 柔和内胆树冠（提供饱满体积与内部暗部阴影，缩小半径避免显出圆球硬边）
+  const innerColor = sakura ? 0xf472b6 : 0x15803d
+  const innerMat = new THREE.MeshStandardMaterial({
+    color: innerColor,
+    roughness: 0.85,
   })
+  const innerCores = [
+    [0, 2.35, 0, 0.78],
+    [0.58, 1.98, 0.28, 0.54],
+    [-0.58, 2.02, 0.22, 0.56],
+    [0.16, 2.0, -0.56, 0.54],
+    [-0.32, 2.05, -0.45, 0.5],
+    [0, 2.86, 0, 0.48],
+  ]
+  for (const [x, y, z, r] of innerCores) {
+    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), innerMat)
+    core.position.set(x, y, z)
+    core.castShadow = true
+    g.add(core)
+  }
+
+  // 2) InstancedMesh 220 簇细密蓬松花瓣/叶片外衣（彻底打碎气球轮廓，还原概念图手绘级蓬松树冠！）
+  const tuftGeo = cachedGeo('tree_foliage_tuft', () => new THREE.IcosahedronGeometry(0.24, 1))
+  const tuftMat = cachedMat(`tree_tuft_${sakura ? 'sakura' : 'green'}`, () => new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: sakura ? 0x9d174d : 0x064e3b,
+    emissiveIntensity: sakura ? 0.12 : 0.06,
+    roughness: 0.74,
+  }))
+
+  const palette = sakura
+    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xffe4ef, 0xfecdd3, 0xfff1f2]
+    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80, 0x166534, 0x65a30d]
+
+  const tuftCount = 210
+  const inst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCount)
+  const dummy = new THREE.Object3D()
+  const col = new THREE.Color()
+
+  for (let i = 0; i < tuftCount; i++) {
+    // 黄金螺旋球面分布 + 自然分层偏置
+    const u = (i + 0.5) / tuftCount
+    const phi = Math.acos(1 - 2 * u)
+    const theta = Math.PI * (1 + Math.sqrt(5)) * i
+
+    const baseR = 0.88 + ((i * 17) % 10) * 0.055
+    const sx = Math.sin(phi) * Math.cos(theta) * baseR * 1.18
+    const sy = Math.cos(phi) * baseR * 0.88 + 2.38
+    const sz = Math.sin(phi) * Math.sin(theta) * baseR * 1.12
+
+    dummy.position.set(sx, sy, sz)
+    dummy.rotation.set(i * 0.7, i * 1.1, i * 0.4)
+    const sc = 0.65 + ((i * 13) % 9) * 0.09
+    dummy.scale.set(sc * 1.15, sc * 0.82, sc)
+    dummy.updateMatrix()
+    inst.setMatrixAt(i, dummy.matrix)
+
+    // 顶部受光偏浅亮，底部偏深沉，打造自然体积光感
+    const heightRatio = Math.max(0, Math.min(1, (sy - 1.55) / 1.75))
+    const baseHex = palette[i % palette.length]
+    col.setHex(baseHex)
+    col.offsetHSL(0, 0, (heightRatio - 0.45) * 0.1)
+    inst.setColorAt(i, col)
+  }
+  inst.instanceMatrix.needsUpdate = true
+  if (inst.instanceColor) inst.instanceColor.needsUpdate = true
+  inst.castShadow = true
+  inst.receiveShadow = true
+  g.add(inst)
 
   g.scale.setScalar(scale)
   return g
