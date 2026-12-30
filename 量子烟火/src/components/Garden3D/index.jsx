@@ -614,6 +614,7 @@ export default function Garden3DScene() {
               </div>
               <ShoutFireworkCard
                 locationName={gardenTitle}
+                centeredShow
                 onBurst={({ msg }) => {
                   addEnergy(10, '秘密花园')
                   setShoutModalOpen(false)

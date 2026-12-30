@@ -314,11 +314,11 @@ export default function FireworkOverlay({ isMobile = false }) {
       }
     }
 
-    window.__qf_playFireworkShow = ({ power = 70, label = '' } = {}) => {
+    window.__qf_playFireworkShow = ({ power = 70, label = '', centered = false } = {}) => {
       const tier = power >= 80 ? 'supernova' : power >= 55 ? 'lotus' : 'dandelion'
-      // 桌面端偏右侧开阔地图区，避免被左侧侧栏遮挡
-      const centerX = isMobile ? width * 0.5 : width * 0.64
-      const centerY = isMobile ? height * 0.34 : height * 0.38
+      // 3D 花园/移动端居中绽放；桌面地图态偏右侧开阔地图区，避免被左侧侧栏遮挡
+      const centerX = (centered || isMobile) ? width * 0.5 : width * 0.64
+      const centerY = isMobile ? height * 0.34 : height * 0.36
 
       launchRocket({ targetX: centerX, targetY: centerY, power, tier, delayMs: 0 })
 
@@ -354,7 +354,7 @@ export default function FireworkOverlay({ isMobile = false }) {
   return (
     <canvas
       ref={canvasRef}
-      className="fixed inset-0 w-full h-full pointer-events-none z-[45]"
+      className="fixed inset-0 w-full h-full pointer-events-none z-[90]"
       aria-hidden="true"
     />
   )

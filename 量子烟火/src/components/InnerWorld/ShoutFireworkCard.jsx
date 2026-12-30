@@ -15,7 +15,7 @@ function getTierMeta(val) {
  * - 麦克风大喊（纯本地 Web Audio，不录音不上传） + 静音长按蓄力双模式
  * - 释放时同步触发全屏 60fps Canvas 几何量子烟火秀 + 3D 地图烟火光环
  */
-export default function ShoutFireworkCard({ locationName = '片区上空', coords = null, onBurst }) {
+export default function ShoutFireworkCard({ locationName = '片区上空', coords = null, centeredShow = false, onBurst }) {
   const [silentMode, setSilentMode] = useState(false)
   const [active, setActive] = useState(false)
   const [power, setPower] = useState(0)
@@ -55,7 +55,7 @@ export default function ShoutFireworkCard({ locationName = '片区上空', coord
     setBars(Array(BAR_COUNT).fill(6))
 
     // 1. 全屏高帧率几何量子烟火秀（保证 100% 清晰可见）
-    window.__qf_playFireworkShow?.({ power: clamped, label: locationName })
+    window.__qf_playFireworkShow?.({ power: clamped, label: locationName, centered: centeredShow })
 
     // 2. 地图对应坐标同步绽放
     if (coords && typeof coords.lng === 'number' && typeof coords.lat === 'number') {
@@ -70,7 +70,7 @@ export default function ShoutFireworkCard({ locationName = '片区上空', coord
 
     setLastBurst({ power: clamped, msg })
     onBurst?.({ power: clamped, msg })
-  }, [cleanupAudio, coords, locationName, onBurst])
+  }, [cleanupAudio, coords, locationName, centeredShow, onBurst])
 
   const startMicShout = async () => {
     setMicError(null)
