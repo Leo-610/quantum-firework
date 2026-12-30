@@ -225,9 +225,8 @@ function createHarvestBasketTexture() {
 // 精细 3D 植物建模已拆分至 ./plantModels3D.js
 // 精细 3D 花圃地床/石墙/花架/雕像/道具建模已拆分至 ./gardenProps3D.js
 
-function buildFluffyCloud() {
+function buildFluffyCloud(mat) {
   const g = new THREE.Group()
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, opacity: 0.88 })
   const puffs = [[0, 0, 0, 1.1], [0.95, -0.1, 0.1, 0.85], [-0.95, -0.15, -0.1, 0.8], [0.45, 0.35, 0, 0.7]]
   for (const [x, y, z, r] of puffs) {
     const p = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), mat)
@@ -482,16 +481,57 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
     butterflies.push(bf)
   }
 
-  // 天空 3D 飘动白云（日间可见）
+  // 天空 3D 飘动白云（随实况天气调整色温与厚重感）
   const cloudsGroup = new THREE.Group()
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, transparent: true, opacity: 0.88 })
   const cloudList = []
-  for (let i = 0; i < 5; i++) {
-    const cl = buildFluffyCloud()
-    cl.position.set(-14 + i * 7, 9.5 + (i % 2) * 1.4, -14 - (i % 3) * 3)
+  for (let i = 0; i < 6; i++) {
+    const cl = buildFluffyCloud(cloudMat)
+    cl.position.set(-15 + i * 6, 9.2 + (i % 2) * 1.3, -13 - (i % 3) * 3)
     cloudsGroup.add(cl)
     cloudList.push(cl)
   }
   scene.add(cloudsGroup)
+
+  // ── 实时天气 3D 粒子系统（雨丝 / 飘雪 / 流动薄雾） ──
+  const weatherRainCount = lod === 'low' ? 180 : 380
+  const rainLinePositions = new Float32Array(weatherRainCount * 6)
+  const rainSpeeds = new Float32Array(weatherRainCount)
+  for (let i = 0; i < weatherRainCount; i++) {
+    const rx = (Math.random() - 0.5) * 32
+    const ry = Math.random() * 14
+    const rz = (Math.random() - 0.5) * 32
+    rainLinePositions[i * 6] = rx
+    rainLinePositions[i * 6 + 1] = ry
+    rainLinePositions[i * 6 + 2] = rz
+    rainLinePositions[i * 6 + 3] = rx - 0.14
+    rainLinePositions[i * 6 + 4] = ry - 0.72
+    rainLinePositions[i * 6 + 5] = rz + 0.05
+    rainSpeeds[i] = 0.32 + Math.random() * 0.18
+  }
+  const weatherRainGeo = new THREE.BufferGeometry()
+  weatherRainGeo.setAttribute('position', new THREE.BufferAttribute(rainLinePositions, 3))
+  const weatherRainMat = new THREE.LineBasicMaterial({
+    color: 0xcbe8ff,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+  })
+  const weatherRainLines = new THREE.LineSegments(weatherRainGeo, weatherRainMat)
+  weatherRainLines.visible = false
+  scene.add(weatherRainLines)
+
+  const weatherSnowCount = lod === 'low' ? 160 : 340
+  const snowPositions = new Float32Array(weatherSnowCount * 3)
+  const snowPhases = new Float32Array(weatherSnowCount)
+  for (let i = 0; i < weatherSnowCount; i++) {
+    snowPositions[i * 3] = (Math.random() - 0.5) * 34
+    snowPositions[i * 3 + 1] = Math.random() * 14
+    snowPositions[i * 3 + 2] = (Math.random() - 0.5) * 34
+    snowPhases[i] = Math.random() * Math.PI * 2
+  }
+  const weatherSnowGeo = new THREE.BufferGeometry()
+  weatherSnowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3))
 
   // 氛围微光粒子（柔光樱花瓣/阳光微尘，彻底消除方块白点！）
   const moteCount = 68
@@ -514,6 +554,262 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
   })
   const motes = new THREE.Points(moteGeo, moteMat)
   scene.add(motes)
+
+  const weatherSnowMat = new THREE.PointsMaterial({
+    map: moteTex,
+    color: 0xf8fafc,
+    size: 0.36,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  })
+  const weatherSnowPoints = new THREE.Points(weatherSnowGeo, weatherSnowMat)
+  weatherSnowPoints.visible = false
+  scene.add(weatherSnowPoints)
+
+  // 低空流动薄雾层（雾天专用）
+  const weatherFogGroup = new THREE.Group()
+  const fogMistMat = new THREE.MeshBasicMaterial({
+    map: moteTex,
+    color: 0xe2e8f0,
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  })
+  const fogMistGeo = new THREE.PlaneGeometry(11, 5.5)
+  const fogPuffs = []
+  for (let i = 0; i < 8; i++) {
+    const puff = new THREE.Mesh(fogMistGeo, fogMistMat)
+    puff.position.set(-14 + i * 4.2, 1.8 + (i % 3) * 0.9, -9 + (i % 4) * 5.5)
+    puff.rotation.y = (i % 2 === 0 ? 0.25 : -0.25)
+    weatherFogGroup.add(puff)
+    fogPuffs.push(puff)
+  }
+  weatherFogGroup.visible = false
+  scene.add(weatherFogGroup)
+
+  let currentTimeMode = 'day'
+  let currentWeather = 'clear'
+  let windFactor = 1.0
+  let brookSpeed = 0.0045
+
+  function applyAtmosphere() {
+    const isNight = currentTimeMode === 'night'
+    const w = currentWeather || 'clear'
+
+    skyDomeMat.map = isNight ? nightSkyTex : daySkyTex
+    skyDomeMat.needsUpdate = true
+
+    const isRain = w === 'rain'
+    const isSnow = w === 'snow'
+    const isFog = w === 'fog'
+    const isOvercast = w === 'overcast'
+    const isCloudy = w === 'cloudy'
+    const isClear = !isRain && !isSnow && !isFog && !isOvercast && !isCloudy
+
+    weatherRainLines.visible = isRain
+    weatherSnowPoints.visible = isSnow
+    weatherFogGroup.visible = isFog
+
+    // 阳光光束仅在晴天白天出现；彩蝶在晴/多云白天飞舞
+    sunbeamsGroup.visible = !isNight && isClear
+    const showButterflies = !isNight && (isClear || isCloudy)
+    butterflies.forEach((bf) => { bf.visible = showButterflies })
+
+    // 云层可见性与形态
+    cloudsGroup.visible = !isNight || isOvercast || isRain || isSnow
+    const cloudScale = (isOvercast || isRain) ? 1.48 : (isCloudy || isSnow) ? 1.24 : 1.0
+    cloudList.forEach((cl) => cl.scale.setScalar(cloudScale))
+
+    // 风力与溪流速度
+    windFactor = isRain ? 2.15 : (isOvercast || isSnow) ? 1.4 : 1.0
+    brookSpeed = isRain ? 0.011 : isSnow ? 0.0022 : 0.0045
+
+    if (isNight) {
+      // 夜间叠加实况天气氛围
+      if (isRain) {
+        scene.background = new THREE.Color(0x06101d)
+        scene.fog = new THREE.FogExp2(0x0a192b, 0.036)
+        skyDomeMat.color.setHex(0x64748b)
+        cloudMat.color.setHex(0x334155)
+        cloudMat.opacity = 0.72
+        hemiLight.color.setHex(0x64748b)
+        hemiLight.groundColor.setHex(0x062d26)
+        hemiLight.intensity = 0.48
+        sunLight.color.setHex(0x94a3b8)
+        sunLight.intensity = 0.55
+        nightLampLight.intensity = 4.2
+        cottageWinMat.emissiveIntensity = 1.9
+      } else if (isSnow) {
+        scene.background = new THREE.Color(0x102038)
+        scene.fog = new THREE.FogExp2(0x1b304c, 0.03)
+        skyDomeMat.color.setHex(0x93c5fd)
+        cloudMat.color.setHex(0x64748b)
+        cloudMat.opacity = 0.65
+        hemiLight.color.setHex(0x93c5fd)
+        hemiLight.groundColor.setHex(0x1e293b)
+        hemiLight.intensity = 0.68
+        sunLight.color.setHex(0xe0f2fe)
+        sunLight.intensity = 0.85
+        nightLampLight.intensity = 4.0
+        cottageWinMat.emissiveIntensity = 1.85
+      } else if (isFog) {
+        scene.background = new THREE.Color(0x111c2d)
+        scene.fog = new THREE.FogExp2(0x1e293b, 0.056)
+        skyDomeMat.color.setHex(0x64748b)
+        fogMistMat.color.setHex(0x64748b)
+        fogMistMat.opacity = 0.24
+        hemiLight.color.setHex(0x64748b)
+        hemiLight.groundColor.setHex(0x0f172a)
+        hemiLight.intensity = 0.52
+        sunLight.color.setHex(0x94a3b8)
+        sunLight.intensity = 0.52
+        nightLampLight.intensity = 4.0
+        cottageWinMat.emissiveIntensity = 1.8
+      } else if (isOvercast) {
+        scene.background = new THREE.Color(0x0b1626)
+        scene.fog = new THREE.FogExp2(0x111e30, 0.032)
+        skyDomeMat.color.setHex(0x64748b)
+        cloudMat.color.setHex(0x334155)
+        cloudMat.opacity = 0.68
+        hemiLight.color.setHex(0x64748b)
+        hemiLight.groundColor.setHex(0x063f30)
+        hemiLight.intensity = 0.52
+        sunLight.color.setHex(0x94a3b8)
+        sunLight.intensity = 0.62
+        nightLampLight.intensity = 3.8
+        cottageWinMat.emissiveIntensity = 1.75
+      } else {
+        scene.background = new THREE.Color(0x071525)
+        scene.fog = new THREE.FogExp2(0x071525, 0.026)
+        skyDomeMat.color.setHex(0xffffff)
+        cloudMat.color.setHex(0x475569)
+        cloudMat.opacity = 0.5
+        hemiLight.color.setHex(0x38bdf8)
+        hemiLight.groundColor.setHex(0x064e3b)
+        hemiLight.intensity = 0.58
+        sunLight.color.setHex(0xbae6fd)
+        sunLight.intensity = 0.82
+        nightLampLight.intensity = 3.6
+        cottageWinMat.emissiveIntensity = 1.65
+      }
+      rimLight.color.setHex(0x6366f1)
+      rimLight.intensity = 0.45
+      motes.visible = !isRain && !isSnow
+      moteMat.color.setHex(0x6ee7b7)
+      moteMat.size = 0.34
+      return
+    }
+
+    // 日间 6 种实况天气光照与天空色彩
+    if (isRain) {
+      scene.background = new THREE.Color(0x526478)
+      scene.fog = new THREE.FogExp2(0x5b6e82, 0.032)
+      skyDomeMat.color.setHex(0x6d8094)
+      cloudMat.color.setHex(0x64748b)
+      cloudMat.opacity = 0.95
+      hemiLight.color.setHex(0x94a3b8)
+      hemiLight.groundColor.setHex(0x2d4a28)
+      hemiLight.intensity = 0.92
+      sunLight.color.setHex(0xcbd5e1)
+      sunLight.intensity = 0.55
+      rimLight.color.setHex(0x93c5fd)
+      rimLight.intensity = 0.36
+      nightLampLight.intensity = 1.45
+      cottageWinMat.emissiveIntensity = 1.4
+      motes.visible = false
+    } else if (isSnow) {
+      scene.background = new THREE.Color(0xbdd1e4)
+      scene.fog = new THREE.FogExp2(0xcbd9e8, 0.025)
+      skyDomeMat.color.setHex(0xdce8f5)
+      cloudMat.color.setHex(0xe2e8f0)
+      cloudMat.opacity = 0.94
+      hemiLight.color.setHex(0xe0f2fe)
+      hemiLight.groundColor.setHex(0x64748b)
+      hemiLight.intensity = 1.05
+      sunLight.color.setHex(0xf0f9ff)
+      sunLight.intensity = 1.08
+      rimLight.color.setHex(0xbae6fd)
+      rimLight.intensity = 0.45
+      nightLampLight.intensity = 1.25
+      cottageWinMat.emissiveIntensity = 1.45
+      motes.visible = false
+    } else if (isFog) {
+      scene.background = new THREE.Color(0xb8c5d0)
+      scene.fog = new THREE.FogExp2(0xc4d0da, 0.056)
+      skyDomeMat.color.setHex(0xc8d3dc)
+      fogMistMat.color.setHex(0xe2e8f0)
+      fogMistMat.opacity = 0.28
+      cloudMat.color.setHex(0xcbd5e1)
+      cloudMat.opacity = 0.92
+      hemiLight.color.setHex(0xdbe4ec)
+      hemiLight.groundColor.setHex(0x4a6b3e)
+      hemiLight.intensity = 0.98
+      sunLight.color.setHex(0xe2e8f0)
+      sunLight.intensity = 0.72
+      rimLight.color.setHex(0xcbd5e1)
+      rimLight.intensity = 0.32
+      nightLampLight.intensity = 1.1
+      cottageWinMat.emissiveIntensity = 1.25
+      motes.visible = false
+    } else if (isOvercast) {
+      scene.background = new THREE.Color(0x8e9dab)
+      scene.fog = new THREE.FogExp2(0x9aa8b6, 0.023)
+      skyDomeMat.color.setHex(0x9fb0c0)
+      cloudMat.color.setHex(0x94a3b8)
+      cloudMat.opacity = 0.96
+      hemiLight.color.setHex(0xcbd5e1)
+      hemiLight.groundColor.setHex(0x3f6232)
+      hemiLight.intensity = 1.05
+      sunLight.color.setHex(0xdbeafe)
+      sunLight.intensity = 0.78
+      rimLight.color.setHex(0xcbd5e1)
+      rimLight.intensity = 0.38
+      nightLampLight.intensity = 0.75
+      cottageWinMat.emissiveIntensity = 1.05
+      motes.visible = true
+      moteMat.color.setHex(0xe2e8f0)
+      moteMat.size = 0.22
+    } else if (isCloudy) {
+      scene.background = new THREE.Color(0x9ac6de)
+      scene.fog = new THREE.FogExp2(0xc8dcd4, 0.017)
+      skyDomeMat.color.setHex(0xdde9f2)
+      cloudMat.color.setHex(0xf1f5f9)
+      cloudMat.opacity = 0.94
+      hemiLight.color.setHex(0xf8fafc)
+      hemiLight.groundColor.setHex(0x4d7c0f)
+      hemiLight.intensity = 1.08
+      sunLight.color.setHex(0xfef3c7)
+      sunLight.intensity = 1.42
+      rimLight.color.setHex(0xe0f2fe)
+      rimLight.intensity = 0.44
+      nightLampLight.intensity = 0
+      cottageWinMat.emissiveIntensity = 0.65
+      motes.visible = true
+      moteMat.color.setHex(0xffd6e7)
+      moteMat.size = 0.26
+    } else {
+      // clear 晴天暖阳
+      scene.background = new THREE.Color(0x9bd7ec)
+      scene.fog = new THREE.FogExp2(0xd8e9cf, 0.014)
+      skyDomeMat.color.setHex(0xffffff)
+      cloudMat.color.setHex(0xffffff)
+      cloudMat.opacity = 0.88
+      hemiLight.color.setHex(0xfffbeb)
+      hemiLight.groundColor.setHex(0x4d7c0f)
+      hemiLight.intensity = 1.12
+      sunLight.color.setHex(0xffe9b8)
+      sunLight.intensity = 1.95
+      rimLight.color.setHex(0xfde68a)
+      rimLight.intensity = 0.48
+      nightLampLight.intensity = 0
+      cottageWinMat.emissiveIntensity = 0.45
+      motes.visible = true
+      moteMat.color.setHex(0xffd6e7)
+      moteMat.size = 0.28
+    }
+  }
 
   // 浇水 3D 露珠雨滴
   const rainGroup = new THREE.Group()
@@ -579,8 +875,8 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
 
     // 植物微风轻摆 + 双星轨旋转 + 3D星花旋转 + 金色小花篮悬浮
     activePlantMeshes.forEach((mesh, idx) => {
-      mesh.rotation.z = Math.sin(t * 1.45 + idx * 0.9) * 0.03
-      mesh.rotation.x = Math.cos(t * 1.1 + idx * 1.3) * 0.016
+      mesh.rotation.z = Math.sin(t * (1.45 * windFactor) + idx * 0.9) * (0.03 * windFactor)
+      mesh.rotation.x = Math.cos(t * (1.1 * windFactor) + idx * 1.3) * (0.016 * windFactor)
       mesh.traverse((child) => {
         if (child.userData.isHarvestBadge) {
           child.position.y = 2.48 + Math.sin(t * 2.8 + idx) * 0.14
@@ -599,6 +895,7 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
 
     // 3D 飞舞彩蝶盘旋扇翅
     for (const bf of butterflies) {
+      if (!bf.visible) continue
       const { radius, speed, phase, baseY } = bf.userData
       const ang = t * speed + phase
       bf.position.set(
@@ -615,27 +912,76 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
     }
 
     // 小溪波光流动 + 小木屋袅袅炊烟缓缓升腾
-    brookWaterTex.offset.x -= 0.0045
+    brookWaterTex.offset.x -= brookSpeed
     for (const sp of smokePuffs) {
       const cyc = (t * 0.22 + sp.userData.offset) % 1
       sp.position.y = sp.userData.baseY + cyc * 1.9
-      sp.position.x = 0.92 + Math.sin(t * 1.2 + sp.userData.offset * 6) * 0.14 + cyc * 0.25
+      sp.position.x = 0.92 + Math.sin(t * 1.2 + sp.userData.offset * 6) * 0.14 + cyc * 0.25 * windFactor
       sp.scale.setScalar(0.65 + cyc * 1.15)
     }
 
     // 白云缓缓飘动
     for (const cl of cloudList) {
-      cl.position.x += 0.006
+      cl.position.x += 0.006 * windFactor
       if (cl.position.x > 18) cl.position.x = -18
     }
 
     // 氛围微光粒子上升
-    const posArr = moteGeo.attributes.position.array
-    for (let i = 0; i < moteCount; i++) {
-      posArr[i * 3 + 1] += 0.008
-      if (posArr[i * 3 + 1] > 5.4) posArr[i * 3 + 1] = 0.5
+    if (motes.visible) {
+      const posArr = moteGeo.attributes.position.array
+      for (let i = 0; i < moteCount; i++) {
+        posArr[i * 3 + 1] += 0.008
+        if (posArr[i * 3 + 1] > 5.4) posArr[i * 3 + 1] = 0.5
+      }
+      moteGeo.attributes.position.needsUpdate = true
     }
-    moteGeo.attributes.position.needsUpdate = true
+
+    // 3D 实况雨丝飘落
+    if (weatherRainLines.visible) {
+      const arr = weatherRainGeo.attributes.position.array
+      for (let i = 0; i < weatherRainCount; i++) {
+        const sp = rainSpeeds[i]
+        arr[i * 6] -= sp * 0.16
+        arr[i * 6 + 1] -= sp
+        arr[i * 6 + 3] = arr[i * 6] - 0.14
+        arr[i * 6 + 4] = arr[i * 6 + 1] - 0.72
+        if (arr[i * 6 + 1] < 0.2) {
+          const rx = (Math.random() - 0.5) * 32
+          const rz = (Math.random() - 0.5) * 32
+          arr[i * 6] = rx
+          arr[i * 6 + 1] = 12.5 + Math.random() * 2.5
+          arr[i * 6 + 2] = rz
+          arr[i * 6 + 3] = rx - 0.14
+          arr[i * 6 + 4] = arr[i * 6 + 1] - 0.72
+          arr[i * 6 + 5] = rz + 0.05
+        }
+      }
+      weatherRainGeo.attributes.position.needsUpdate = true
+    }
+
+    // 3D 实况飘雪缓缓旋落
+    if (weatherSnowPoints.visible) {
+      const arr = weatherSnowGeo.attributes.position.array
+      for (let i = 0; i < weatherSnowCount; i++) {
+        arr[i * 3] += Math.sin(t * 0.9 + snowPhases[i]) * 0.015
+        arr[i * 3 + 1] -= 0.032 + (i % 4) * 0.006
+        arr[i * 3 + 2] += Math.cos(t * 0.75 + snowPhases[i]) * 0.01
+        if (arr[i * 3 + 1] < 0.15) {
+          arr[i * 3] = (Math.random() - 0.5) * 34
+          arr[i * 3 + 1] = 13 + Math.random() * 2
+          arr[i * 3 + 2] = (Math.random() - 0.5) * 34
+        }
+      }
+      weatherSnowGeo.attributes.position.needsUpdate = true
+    }
+
+    // 3D 实况雾气低空漫游
+    if (weatherFogGroup.visible) {
+      for (const puff of fogPuffs) {
+        puff.position.x += 0.009
+        if (puff.position.x > 16) puff.position.x = -16
+      }
+    }
 
     if (rainGroup.visible) {
       for (const d of drops) {
@@ -678,40 +1024,12 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
       rainGroup.visible = Boolean(active)
     },
     setTimeTheme(mode = 'day') {
-      const isNight = mode === 'night'
-      cloudsGroup.visible = !isNight
-      sunbeamsGroup.visible = !isNight
-      skyDomeMat.map = isNight ? nightSkyTex : daySkyTex
-      skyDomeMat.needsUpdate = true
-      if (isNight) {
-        scene.background = new THREE.Color(0x071525)
-        scene.fog = new THREE.FogExp2(0x071525, 0.026)
-        hemiLight.color.setHex(0x38bdf8)
-        hemiLight.groundColor.setHex(0x064e3b)
-        hemiLight.intensity = 0.58
-        sunLight.color.setHex(0xbae6fd)
-        sunLight.intensity = 0.82
-        rimLight.color.setHex(0x6366f1)
-        rimLight.intensity = 0.45
-        nightLampLight.intensity = 3.6
-        cottageWinMat.emissiveIntensity = 1.65
-        moteMat.color.setHex(0x6ee7b7)
-        moteMat.size = 0.34
-      } else {
-        scene.background = new THREE.Color(0x9bd7ec)
-        scene.fog = new THREE.FogExp2(0xd8e9cf, 0.014)
-        hemiLight.color.setHex(0xfffbeb)
-        hemiLight.groundColor.setHex(0x4d7c0f)
-        hemiLight.intensity = 1.12
-        sunLight.color.setHex(0xffe9b8)
-        sunLight.intensity = 1.95
-        rimLight.color.setHex(0xfde68a)
-        rimLight.intensity = 0.48
-        nightLampLight.intensity = 0
-        cottageWinMat.emissiveIntensity = 0.45
-        moteMat.color.setHex(0xffd6e7)
-        moteMat.size = 0.28
-      }
+      currentTimeMode = mode === 'night' ? 'night' : 'day'
+      applyAtmosphere()
+    },
+    setWeatherTheme(weather = 'clear') {
+      currentWeather = weather || 'clear'
+      applyAtmosphere()
     },
     resetCamera() {
       camera.position.set(0, 9.2, 14.2)
@@ -740,6 +1058,13 @@ export function createGarden3DEngine(container, { onSelectSlot, onClickStatue, d
       brookWaterTex.dispose()
       sunbeamTex.dispose()
       moteTex.dispose()
+      weatherRainGeo.dispose()
+      weatherRainMat.dispose()
+      weatherSnowGeo.dispose()
+      weatherSnowMat.dispose()
+      fogMistGeo.dispose()
+      fogMistMat.dispose()
+      cloudMat.dispose()
       disposeGardenPropsCache()
       renderer.dispose()
       if (renderer.domElement.parentNode === container) {

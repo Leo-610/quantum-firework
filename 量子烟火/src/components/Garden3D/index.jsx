@@ -16,9 +16,16 @@ import {
   BookOpen,
   Download,
   Trash2,
+  Cloud,
+  CloudRain,
+  CloudSnow,
+  CloudFog,
+  ChevronDown,
 } from 'lucide-react'
 import { useEmotionStore, getRoleBadge, buildGardenSlots } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
+import { useWeatherStore } from '../../store/weatherStore'
+import { WEATHER_THEMES, WEATHER_THEME_KEYS } from '../../constants/weatherThemes'
 import { campus, SCENE_ID } from '../../config/campus'
 import { runEmotionWorkflow } from '../../api/coze'
 import { resolvePlantVisual, getPlantStageImage } from '../../constants/plantVisuals'
@@ -60,11 +67,21 @@ export default function Garden3DScene() {
   const archiveFromGarden = useEmotionStore(s => s.archiveFromGarden)
   const addEnergy = useEmotionStore(s => s.addEnergy)
 
+  const weatherTheme = useWeatherStore(s => s.theme)
+  const weatherLive = useWeatherStore(s => s.live)
+  const weatherSource = useWeatherStore(s => s.source)
+  const weatherStatus = useWeatherStore(s => s.status)
+  const weatherEffectsEnabled = useWeatherStore(s => s.effectsEnabled)
+  const loadWeather = useWeatherStore(s => s.loadWeather)
+  const setManualTheme = useWeatherStore(s => s.setManualTheme)
+  const resetToLiveWeather = useWeatherStore(s => s.resetToLiveWeather)
+
   const mountRef = useRef(null)
   const engineRef = useRef(null)
   const timerRef = useRef(null)
 
   const [timeTheme, setTimeTheme] = useState('day') // 'day' 暖阳 | 'night' 星夜
+  const [weatherMenuOpen, setWeatherMenuOpen] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState(0)
   const [breathing, setBreathing] = useState(false)
   const [breathProgress, setBreathProgress] = useState(0)
@@ -110,6 +127,7 @@ export default function Garden3DScene() {
     })
     engineRef.current = engine
     engine.setTimeTheme(timeTheme)
+    engine.setWeatherTheme(weatherEffectsEnabled ? weatherTheme : 'clear')
     engine.syncPlants(slots)
     engine.setSelectedSlot(selectedSlot)
 
@@ -119,6 +137,13 @@ export default function Garden3DScene() {
       engineRef.current = null
     }
   }, [isGardenOpen])
+
+  // 打开花园时若尚未拉取天气（如移动端首次进入），自动同步一次实况天气
+  useEffect(() => {
+    if (isGardenOpen && weatherStatus === 'idle') {
+      loadWeather()
+    }
+  }, [isGardenOpen, weatherStatus, loadWeather])
 
   // 同步 9 格植物到 3D 场景
   useEffect(() => {
@@ -134,6 +159,11 @@ export default function Garden3DScene() {
   useEffect(() => {
     engineRef.current?.setTimeTheme(timeTheme)
   }, [timeTheme, isGardenOpen])
+
+  // 同步实况 / 自选天气特效（晴 / 多云 / 阴 / 雨 / 大雪 / 雾）
+  useEffect(() => {
+    engineRef.current?.setWeatherTheme(weatherEffectsEnabled ? weatherTheme : 'clear')
+  }, [weatherTheme, weatherEffectsEnabled, isGardenOpen])
 
   if (!isGardenOpen) return null
 
@@ -302,6 +332,79 @@ export default function Garden3DScene() {
             {timeTheme === 'day' ? <Moon size={13} /> : <Sun size={13} />}
             {timeTheme === 'day' ? '切星夜' : '切暖阳'}
           </button>
+
+          {/* 实况天气同步徽章与快捷切换 */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setWeatherMenuOpen(v => !v)}
+              className="px-2.5 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900/75 text-sky-100 border border-sky-300/30 backdrop-blur-md hover:bg-slate-900/90 transition-colors inline-flex items-center gap-1.5 shadow-lg"
+              title="3D 花园已与实况天气同步，点击可预览不同天气氛围"
+            >
+              {weatherTheme === 'clear' && <Sun size={13} className="text-amber-300" />}
+              {weatherTheme === 'rain' && <CloudRain size={13} className="text-sky-300" />}
+              {weatherTheme === 'snow' && <CloudSnow size={13} className="text-cyan-200" />}
+              {weatherTheme === 'fog' && <CloudFog size={13} className="text-slate-300" />}
+              {(weatherTheme === 'cloudy' || weatherTheme === 'overcast') && <Cloud size={13} className="text-slate-200" />}
+              <span>
+                {weatherLive?.weather || WEATHER_THEMES[weatherTheme]?.label || '晴'}
+                {weatherLive?.temperature && weatherLive.temperature !== '--' ? ` ${weatherLive.temperature}°C` : ''}
+              </span>
+              <span className="hidden sm:inline px-1.5 py-0.5 rounded bg-sky-400/20 text-[10px] text-sky-200">
+                {weatherSource === 'live' ? '实况' : weatherSource === 'url' ? '演示' : '自选'}
+              </span>
+              <ChevronDown size={12} className="opacity-70" />
+            </button>
+
+            <AnimatePresence>
+              {weatherMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                  className="absolute left-0 mt-2 w-52 rounded-2xl border border-white/20 bg-slate-950/90 backdrop-blur-xl p-2.5 shadow-2xl z-30 space-y-2"
+                >
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-mono text-white/75">花园天气同步</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetToLiveWeather()
+                        setWeatherMenuOpen(false)
+                        showToast('🌦️ 已恢复同步实时天气氛围')
+                      }}
+                      className="text-[10px] font-mono text-sky-300 hover:text-sky-200 underline underline-offset-2"
+                    >
+                      恢复实况
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {WEATHER_THEME_KEYS.map((key) => {
+                      const active = weatherTheme === key
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => {
+                            setManualTheme(key)
+                            setWeatherMenuOpen(false)
+                            showToast(`🌤️ 花园与地图天气已同步切换为「${WEATHER_THEMES[key].label}」`)
+                          }}
+                          className={`px-2 py-1.5 rounded-lg text-[11px] font-mono border transition-colors ${
+                            active
+                              ? 'bg-sky-500/25 border-sky-300/60 text-sky-100 font-bold'
+                              : 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {WEATHER_THEMES[key].label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         <div className="hidden sm:flex flex-col items-center px-4 py-1.5 rounded-2xl bg-slate-950/60 border border-white/20 backdrop-blur-md shadow-lg">
