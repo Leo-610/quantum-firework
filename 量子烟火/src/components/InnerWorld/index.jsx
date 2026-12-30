@@ -537,33 +537,36 @@ export default function InnerWorldPanel({ isMobile = false }) {
               className="cyber-input rarity-field w-full rounded-lg p-3 text-sm resize-none leading-relaxed"
             />
 
-            {/* 提交前隐私与撤回说明（输入框旁常驻） */}
+            {/* 提交前隐私与撤回说明（默认折叠，点击展开） */}
             <div className="mt-2 rounded-lg border border-cyan-400/15 bg-cyan-950/35 px-3 py-2 text-[11px] leading-relaxed text-cyan-100/75">
-              <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setPrivacyExpanded(v => !v)}
+                aria-expanded={privacyExpanded}
+                className="w-full flex items-center justify-between gap-2 text-left"
+              >
                 <span className="inline-flex items-center gap-1.5 font-mono text-cyan-300/90 font-medium">
                   <ShieldCheck size={13} className="text-emerald-300 shrink-0" />
                   可见范围 · 位置精度 · 撤回说明
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setPrivacyExpanded(v => !v)}
-                  className="text-[10px] font-mono text-cyan-400/65 hover:text-cyan-200 transition-colors shrink-0"
-                >
-                  {privacyExpanded ? '收起说明' : '详细说明'}
-                </button>
-              </div>
-              <ul className="mt-1.5 space-y-0.5 text-[11px] text-cyan-100/70">
-                <li>• <span className="text-cyan-300/90">谁能看见</span>：{INNER_PRIVACY_NOTICE.visibility}</li>
-                <li>• <span className="text-cyan-300/90">位置精度</span>：{ephemeralMode
-                  ? INNER_PRIVACY_NOTICE.ephemeral
-                  : (isUnlinked ? INNER_PRIVACY_NOTICE.locationUnlinked : INNER_PRIVACY_NOTICE.locationLinked(currentLocName))}
-                </li>
-                <li>• <span className="text-cyan-300/90">如何撤回</span>：{INNER_PRIVACY_NOTICE.withdraw}</li>
-              </ul>
+                <span className="text-[10px] font-mono text-cyan-400/70 hover:text-cyan-200 transition-colors shrink-0">
+                  {privacyExpanded ? '收起 ▲' : '展开 ▼'}
+                </span>
+              </button>
               {privacyExpanded && (
-                <p className="mt-1.5 pt-1.5 border-t border-cyan-400/15 text-[10px] text-cyan-200/60">
-                  {INNER_PRIVACY_NOTICE.details}
-                </p>
+                <>
+                  <ul className="mt-1.5 space-y-0.5 text-[11px] text-cyan-100/70">
+                    <li>• <span className="text-cyan-300/90">谁能看见</span>：{INNER_PRIVACY_NOTICE.visibility}</li>
+                    <li>• <span className="text-cyan-300/90">位置精度</span>：{ephemeralMode
+                      ? INNER_PRIVACY_NOTICE.ephemeral
+                      : (isUnlinked ? INNER_PRIVACY_NOTICE.locationUnlinked : INNER_PRIVACY_NOTICE.locationLinked(currentLocName))}
+                    </li>
+                    <li>• <span className="text-cyan-300/90">如何撤回</span>：{INNER_PRIVACY_NOTICE.withdraw}</li>
+                  </ul>
+                  <p className="mt-1.5 pt-1.5 border-t border-cyan-400/15 text-[10px] text-cyan-200/60">
+                    {INNER_PRIVACY_NOTICE.details}
+                  </p>
+                </>
               )}
             </div>
           </div>

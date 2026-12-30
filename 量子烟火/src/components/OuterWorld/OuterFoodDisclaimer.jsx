@@ -8,11 +8,6 @@ export default function OuterFoodDisclaimer() {
 
   return (
     <div className="outer-disclaimer">
-      <div className="outer-disclaimer__banner">
-        <AlertTriangle size={14} className="shrink-0 text-amber-300/90" aria-hidden="true" />
-        <p className="outer-disclaimer__summary">{FOOD_DISCLAIMER.summary}</p>
-      </div>
-
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
@@ -20,16 +15,22 @@ export default function OuterFoodDisclaimer() {
         aria-expanded={open}
       >
         <Utensils size={13} />
-        <span>吐槽与改写 · 使用须知</span>
+        <span>吐槽与改写 · 免责与使用须知</span>
         <ChevronDown size={14} className={`outer-disclaimer__chevron ${open ? 'is-open' : ''}`} />
       </button>
 
       {open && (
-        <ul className="outer-disclaimer__list">
-          {FOOD_DISCLAIMER.bullets.map(item => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
+        <div className="space-y-2 mt-2">
+          <div className="outer-disclaimer__banner">
+            <AlertTriangle size={14} className="shrink-0 text-amber-300/90" aria-hidden="true" />
+            <p className="outer-disclaimer__summary">{FOOD_DISCLAIMER.summary}</p>
+          </div>
+          <ul className="outer-disclaimer__list">
+            {FOOD_DISCLAIMER.bullets.map(item => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

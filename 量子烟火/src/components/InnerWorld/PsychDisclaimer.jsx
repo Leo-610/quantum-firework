@@ -34,11 +34,6 @@ export default function PsychDisclaimer() {
 
   return (
     <div className="psych-disclaimer">
-      <div className="psych-disclaimer__banner">
-        <AlertTriangle size={14} className="shrink-0 text-amber-300/90" aria-hidden="true" />
-        <p className="psych-disclaimer__summary">{PSYCH_DISCLAIMER.summary}</p>
-      </div>
-
       <button
         type="button"
         onClick={() => setOpen(v => !v)}
@@ -46,12 +41,16 @@ export default function PsychDisclaimer() {
         aria-expanded={open}
       >
         <HeartHandshake size={13} />
-        <span>{campus.supportToggleLabel || '专业心理咨询 · 校内免费'}</span>
+        <span>{campus.supportToggleLabel || '心理免责声明 · 专业心理咨询（校内免费）'}</span>
         <ChevronDown size={14} className={`psych-disclaimer__chevron ${open ? 'is-open' : ''}`} />
       </button>
 
       {open && (
         <div className="psych-disclaimer__panel">
+          <div className="psych-disclaimer__banner mb-2.5">
+            <AlertTriangle size={14} className="shrink-0 text-amber-300/90" aria-hidden="true" />
+            <p className="psych-disclaimer__summary">{PSYCH_DISCLAIMER.summary}</p>
+          </div>
           <p className="psych-disclaimer__org">{info.org}</p>
           {info.building && (
             <p className="psych-disclaimer__text psych-disclaimer__building">{info.building}</p>
