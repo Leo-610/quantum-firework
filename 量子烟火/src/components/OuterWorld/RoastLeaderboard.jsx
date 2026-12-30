@@ -1,9 +1,10 @@
 import React, { useMemo, useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Flame, Trophy, AlertTriangle, ThumbsUp, MapPin, ChevronDown, ChevronUp, X } from 'lucide-react'
+import { Flame, Trophy, AlertTriangle, MapPin, ChevronDown, ChevronUp, X, Sprout } from 'lucide-react'
 import { campus, SCENE_ID } from '../../config/campus'
 import { useFoodStore } from '../../store/foodStore'
 import { useWorldStore } from '../../store/worldStore'
+import { useEmotionStore, getTodayDateKey } from '../../store/emotionStore'
 import EnergyBadgeBar from '../InnerWorld/EnergyBadgeBar'
 
 const VOTES_KEY = `qf_roast_votes_${SCENE_ID}`
@@ -137,18 +138,35 @@ const TABS = [
  */
 export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onClose, filterCanteenId = '', filterCanteenName = '' }) {
   const logs = useFoodStore(s => s.logs)
+  const flowerBalance = useEmotionStore(s => s.flowerBalance)
+  const dailyFreeFlowerDate = useEmotionStore(s => s.dailyFreeFlowerDate)
+  const spendFlower = useEmotionStore(s => s.spendFlower)
+  const setGardenOpen = useWorldStore(s => s.setGardenOpen)
+  const freeLeft = dailyFreeFlowerDate === getTodayDateKey() ? 0 : 1
+  const gardenFlowers = Number(flowerBalance) || 0
+
   const [tab, setTab] = useState('hot')
   const [expanded, setExpanded] = useState(true)
   const [openQuotes, setOpenQuotes] = useState({})
   const [votes, setVotes] = useState(() => loadVotes())
+  const [flowerTip, setFlowerTip] = useState(null)
 
   const toggleQuote = (id) => {
     setOpenQuotes(prev => ({ ...prev, [id]: !prev[id] }))
   }
 
-  const handleVote = (id) => {
+  const handleGiveFlower = (item) => {
+    const res = spendFlower()
+    if (!res.ok) {
+      setFlowerTip({
+        empty: true,
+        text: '今日免费 1 朵已用完！去里世界 3D 花园养花即可收获更多花花送给喜欢的美食～',
+      })
+      return
+    }
     setVotes((prev) => {
-      const next = { ...prev, [id]: !prev[id] }
+      const curr = typeof prev[item.id] === 'number' ? prev[item.id] : (prev[item.id] ? 1 : 0)
+      const next = { ...prev, [item.id]: curr + 1 }
       try {
         localStorage.setItem(VOTES_KEY, JSON.stringify(next))
       } catch {
@@ -156,6 +174,13 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
       }
       return next
     })
+    setFlowerTip({
+      empty: false,
+      text: res.usedFree
+        ? `🌸 已送出今日免费 1 朵花给「${item.canteenName} · ${item.dishName}」！`
+        : `🌸 已消耗 1 朵里世界收获的花花送给「${item.canteenName} · ${item.dishName}」！`,
+    })
+    setTimeout(() => setFlowerTip(prev => (prev && !prev.empty ? null : prev)), 3200)
   }
 
   const rankedList = useMemo(() => {
@@ -172,11 +197,14 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
       isMine: true,
     }))
 
-    let merged = [...userItems, ...seeds].map((item) => ({
-      ...item,
-      displayLikes: item.likes + (votes[item.id] ? 1 : 0),
-      voted: Boolean(votes[item.id]),
-    }))
+    let merged = [...userItems, ...seeds].map((item) => {
+      const given = typeof votes[item.id] === 'number' ? votes[item.id] : (votes[item.id] ? 1 : 0)
+      return {
+        ...item,
+        displayLikes: item.likes + given,
+        voted: given > 0,
+      }
+    })
 
     if (filterCanteenId) {
       merged = merged.filter(
@@ -238,6 +266,45 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
 
       {(inDrawer || expanded) && (
         <>
+          {/* 送花余额条（每日免费 1 朵 + 里世界 3D 花园收获） */}
+          <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-pink-400/25 bg-pink-500/10 px-2.5 py-1.5 text-[10px] font-mono">
+            <span className="text-pink-100">
+              🌸 可送花花：今日免费 <strong className="text-amber-200">{freeLeft}</strong> 朵 + 里世界收获 <strong className="text-emerald-200">{gardenFlowers}</strong> 朵
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onClose?.()
+                setGardenOpen(true)
+              }}
+              className="inline-flex items-center gap-1 text-emerald-200 hover:text-emerald-100 underline underline-offset-2"
+            >
+              <Sprout size={11} /> 去花园赚花花
+            </button>
+          </div>
+
+          {flowerTip && (
+            <div className={`rounded-lg px-2.5 py-1.5 text-[11px] font-mono flex items-center justify-between gap-2 ${
+              flowerTip.empty
+                ? 'border border-amber-400/45 bg-amber-500/15 text-amber-100'
+                : 'border border-pink-400/40 bg-pink-500/15 text-pink-100'
+            }`}>
+              <span>{flowerTip.text}</span>
+              {flowerTip.empty && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose?.()
+                    setGardenOpen(true)
+                  }}
+                  className="shrink-0 px-2 py-0.5 rounded bg-emerald-500/30 border border-emerald-400/50 text-emerald-100 text-[10px] font-bold hover:bg-emerald-500/45"
+                >
+                  去养花 →
+                </button>
+              )}
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-1">
             {TABS.map(({ id, label, Icon }) => {
               const active = tab === id
@@ -293,15 +360,15 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
 
                     <button
                       type="button"
-                      onClick={() => handleVote(item.id)}
+                      onClick={() => handleGiveFlower(item)}
                       className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border transition-colors ${
                         item.voted
-                          ? 'border-amber-400/65 bg-amber-500/25 text-amber-200'
-                          : 'border-orange-400/25 bg-orange-500/10 text-orange-200/80 hover:border-orange-400/50'
+                          ? 'border-pink-400/70 bg-pink-500/25 text-pink-100'
+                          : 'border-orange-400/30 bg-orange-500/12 text-orange-100 hover:border-pink-400/60 hover:bg-pink-500/20'
                       }`}
-                      title="同意这个吐槽"
+                      title="送 1 朵花给这条点评（每日免费 1 朵，更多从里世界养花获得）"
                     >
-                      <ThumbsUp size={10} /> {item.displayLikes}
+                      🌸 送花 {item.displayLikes}
                     </button>
                   </div>
 

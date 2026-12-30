@@ -22,8 +22,10 @@ import {
   CloudFog,
   ChevronDown,
   PenLine,
+  Gift,
+  Flame,
 } from 'lucide-react'
-import { useEmotionStore, getRoleBadge, buildGardenSlots } from '../../store/emotionStore'
+import { useEmotionStore, getRoleBadge, buildGardenSlots, getTodayDateKey } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { useWeatherStore } from '../../store/weatherStore'
 import { WEATHER_THEMES, WEATHER_THEME_KEYS } from '../../constants/weatherThemes'
@@ -33,6 +35,9 @@ import { resolvePlantVisual, getPlantStageImage } from '../../constants/plantVis
 import ShoutFireworkCard from '../InnerWorld/ShoutFireworkCard'
 import PlantCodex from '../InnerWorld/PlantCodex'
 import TimeCapsuleCard from '../InnerWorld/TimeCapsuleCard'
+import YarnUntangleModal from './YarnUntangleModal'
+import SelfGratitudeModal from './SelfGratitudeModal'
+import FlowerGiftCardModal from './FlowerGiftCardModal'
 import { createGarden3DEngine } from './gardenEngine'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
@@ -65,9 +70,15 @@ export default function Garden3DScene() {
   const isGardenOpen = useWorldStore(s => s.isGardenOpen)
   const setGardenOpen = useWorldStore(s => s.setGardenOpen)
   const preferredGardenSlot = useWorldStore(s => s.preferredGardenSlot)
+  const openOuterRedBlack = useWorldStore(s => s.openOuterRedBlack)
+  const openInnerWithMode = useWorldStore(s => s.openInnerWithMode)
 
   const plants = useEmotionStore(s => s.plants)
   const energyPoints = useEmotionStore(s => s.energyPoints)
+  const flowerBalance = useEmotionStore(s => s.flowerBalance)
+  const dailyFreeFlowerDate = useEmotionStore(s => s.dailyFreeFlowerDate)
+  const freeFlowers = dailyFreeFlowerDate === getTodayDateKey() ? 0 : 1
+  const totalFlowers = freeFlowers + (Number(flowerBalance) || 0)
   const addPlant = useEmotionStore(s => s.addPlant)
   const removePlant = useEmotionStore(s => s.removePlant)
   const clearPlants = useEmotionStore(s => s.clearPlants)
@@ -105,6 +116,9 @@ export default function Garden3DScene() {
   const [glimmerDraft, setGlimmerDraft] = useState('')
   const [sendingGlimmer, setSendingGlimmer] = useState(false)
   const [shoutModalOpen, setShoutModalOpen] = useState(false)
+  const [yarnModalOpen, setYarnModalOpen] = useState(false)
+  const [gratitudeModalOpen, setGratitudeModalOpen] = useState(false)
+  const [giftModalPlant, setGiftModalPlant] = useState(null)
   const [diaryOpen, setDiaryOpen] = useState(false)
   const [diaryText, setDiaryText] = useState('')
   const [diaryMood, setDiaryMood] = useState('calm')
@@ -323,14 +337,32 @@ export default function Garden3DScene() {
     }
   }
 
-  /** 爽快一键采摘（无需写字，直接收割烟火能量，3D 头顶金色小花篮立刻收起） */
+  /** 通用养花成长函数（呐喊 / 理毛线 / 感谢自己 均可让当前植物长大 +1 级） */
+  const growSelectedPlant = (prefixMsg) => {
+    if (!selectedPlant) return
+    const currStage = Number(selectedPlant.growthStage) || 0
+    if (currStage >= 2) {
+      addEnergy(5, '秘密花园')
+      showToast(`${prefixMsg}（+5 烟火值）`)
+      return
+    }
+    const nextStage = waterPlant(selectedPlant.id)
+    addEnergy(5, '秘密花园')
+    showToast(
+      nextStage >= 2
+        ? `${prefixMsg}！3D 植物已华丽盛放，快点击「收获花花」吧（+5 烟火值）`
+        : `${prefixMsg}！3D 幼芽已长成「抽枝含苞」形态（+5 烟火值）`
+    )
+  }
+
+  /** 爽快一键采摘（无需写字，直接收获 +1 朵花花与烟火能量，3D 头顶金色小花篮立刻收起） */
   const handleQuickHarvest = () => {
     if (!selectedPlant || selectedPlant.harvested) return
     const ok = harvestPlant(selectedPlant.id)
     if (!ok) return
     addEnergy(15, '秘密花园')
     const visual = resolvePlantVisual(selectedPlant.plantType)
-    showToast(`🧺 采摘成功！「${visual.name}」的盛放能量已收入囊中（+15 烟火值）`)
+    showToast(`🌸 收获花花成功！「${visual.name}」+1 朵花花已入袋（+15⚡），可赠送好友或去表世界送花！`)
   }
 
   /** 修剪已采摘植物，重新蓄力孕育下一茬 */
@@ -499,7 +531,7 @@ export default function Garden3DScene() {
         <div className="hidden sm:flex flex-col items-center px-4 py-1.5 rounded-2xl bg-slate-950/60 border border-white/20 backdrop-blur-md shadow-lg">
           <p className="text-sm font-bold text-white tracking-wide">{gardenTitle}</p>
           <p className="text-[10px] font-mono text-amber-200">
-            拖拽旋转 · 滚轮缩放 · 点击耕地或草帽小精灵互动 · {badge.emoji} {energyPoints} 烟火值
+            拖拽旋转 · 点击耕地养花 · 🌸 {totalFlowers} 朵花花 · {badge.emoji} {energyPoints} 烟火值
           </p>
         </div>
 
@@ -602,16 +634,30 @@ export default function Garden3DScene() {
                         <button
                           type="button"
                           onClick={handleBreathWater}
-                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-50 hover:bg-cyan-500/35 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-cyan-400/60 bg-cyan-500/25 text-cyan-50 hover:bg-cyan-500/35 transition-colors"
                         >
-                          <Droplets size={14} /> 4秒呼吸浇水（长大）
+                          <Droplets size={13} /> 深呼吸 4 秒
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSeedModalOpen(true)}
-                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/55 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
+                          onClick={() => setShoutModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-amber-400/60 bg-amber-500/25 text-amber-50 hover:bg-amber-500/35 transition-colors"
                         >
-                          <Plus size={14} /> 种下新情绪种子
+                          <Megaphone size={13} /> 呐喊放烟火
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setYarnModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-pink-400/55 bg-pink-500/20 text-pink-50 hover:bg-pink-500/35 transition-colors"
+                        >
+                          🧶 理毛线小游戏
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGratitudeModalOpen(true)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-emerald-400/55 bg-emerald-500/20 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
+                        >
+                          💛 感谢一次自己
                         </button>
                       </>
                     ) : !isHarvested ? (
@@ -621,32 +667,52 @@ export default function Garden3DScene() {
                           onClick={handleQuickHarvest}
                           className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-amber-400/75 bg-amber-500/35 text-amber-50 hover:bg-amber-500/45 transition-colors shadow-[0_0_16px_rgba(251,191,36,0.25)]"
                         >
-                          <Sparkles size={14} /> 一键采摘（+15⚡）
+                          <Sparkles size={14} /> 🌸 收获花花（+1朵）
                         </button>
                         <button
                           type="button"
-                          onClick={() => setHarvestModalOpen(true)}
-                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-pink-400/55 bg-pink-500/20 text-pink-100 hover:bg-pink-500/35 transition-colors"
-                          title="可选：把这朵盛放的花与一句鼓励送给同校同学，传递快乐（+20⚡）"
+                          onClick={() => {
+                            handleQuickHarvest()
+                            setGiftModalPlant(selectedPlant)
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-pink-400/60 bg-pink-500/25 text-pink-50 hover:bg-pink-500/40 transition-colors"
+                          title="收获花花并生成 AI 寄语贺卡赠送好友"
                         >
-                          <Heart size={14} /> 💐 采花送同学（+20⚡）
+                          <Gift size={14} /> 赠送好友（AI寄语）
                         </button>
                       </>
                     ) : (
                       <>
                         <button
                           type="button"
-                          onClick={handleRegrowPlant}
-                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/60 bg-emerald-500/25 text-emerald-50 hover:bg-emerald-500/35 transition-colors"
+                          onClick={() => setGiftModalPlant(selectedPlant)}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-pink-400/60 bg-pink-500/25 text-pink-50 hover:bg-pink-500/40 transition-colors"
                         >
-                          <Sprout size={14} /> 修剪再育一茬
+                          <Gift size={13} /> 赠送好友（AI寄语）
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGardenOpen(false)
+                            openOuterRedBlack()
+                          }}
+                          className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-mono font-bold border border-orange-400/65 bg-orange-500/25 text-orange-50 hover:bg-orange-500/40 transition-colors"
+                        >
+                          <Flame size={13} /> 去表世界送花打榜
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleRegrowPlant}
+                          className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-mono border border-emerald-400/50 bg-emerald-500/18 text-emerald-100 hover:bg-emerald-500/30 transition-colors"
+                        >
+                          <Sprout size={12} /> 修剪再育一茬
                         </button>
                         <button
                           type="button"
                           onClick={handleArchiveSlot}
-                          className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-slate-400/45 bg-slate-700/45 text-slate-100 hover:bg-slate-600/55 transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl text-[11px] font-mono border border-slate-400/40 bg-slate-700/40 text-slate-200 hover:bg-slate-600/50 transition-colors"
                         >
-                          <RotateCcw size={13} /> 腾出花格（保留图鉴）
+                          <RotateCcw size={12} /> 腾出花格（保留图鉴）
                         </button>
                       </>
                     )}
@@ -664,13 +730,26 @@ export default function Garden3DScene() {
                   点击右侧种下一粒情绪种子，用 4 秒深呼吸看着它在 3D 庭院里开花结果。
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setSeedModalOpen(true)}
-                className="shrink-0 inline-flex items-center gap-1.5 py-2.5 px-4 rounded-xl text-xs font-mono font-bold border border-emerald-400/65 bg-emerald-500/30 text-white hover:bg-emerald-500/45 transition-colors"
-              >
-                <Plus size={14} /> 种植
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGardenOpen(false)
+                    openInnerWithMode('kid')
+                  }}
+                  className="inline-flex items-center gap-1 py-2 px-3 rounded-xl text-xs font-mono font-bold border border-cyan-400/55 bg-cyan-500/20 text-cyan-100 hover:bg-cyan-500/35 transition-colors"
+                  title="回到里世界选择【说后即焚】或【时光胶囊】领新种子"
+                >
+                  🔥 倾诉领种子
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSeedModalOpen(true)}
+                  className="inline-flex items-center gap-1 py-2 px-3 rounded-xl text-xs font-mono font-bold border border-emerald-400/65 bg-emerald-500/30 text-white hover:bg-emerald-500/45 transition-colors"
+                >
+                  <Plus size={14} /> 种新花
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -808,13 +887,55 @@ export default function Garden3DScene() {
                 locationName={gardenTitle}
                 centeredShow
                 onBurst={({ msg }) => {
-                  addEnergy(10, '秘密花园')
                   setShoutModalOpen(false)
-                  showToast(`${msg}（+10 烟火值）`)
+                  if (selectedPlant && (Number(selectedPlant.growthStage) || 0) < 2) {
+                    growSelectedPlant(`🎆 ${msg}`)
+                  } else {
+                    addEnergy(10, '秘密花园')
+                    showToast(`${msg}（+10 烟火值）`)
+                  }
                 }}
               />
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 花园内 · 理毛线小游戏弹窗 */}
+      <AnimatePresence>
+        {yarnModalOpen && selectedPlant && (
+          <YarnUntangleModal
+            plantName={resolvePlantVisual(selectedPlant.plantType).name}
+            onClose={() => setYarnModalOpen(false)}
+            onComplete={() => {
+              setYarnModalOpen(false)
+              growSelectedPlant('🧶 理毛线完成，思绪和毛线都理顺啦')
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* 花园内 · 感谢一次自己弹窗 */}
+      <AnimatePresence>
+        {gratitudeModalOpen && selectedPlant && (
+          <SelfGratitudeModal
+            plantName={resolvePlantVisual(selectedPlant.plantType).name}
+            onClose={() => setGratitudeModalOpen(false)}
+            onComplete={() => {
+              setGratitudeModalOpen(false)
+              growSelectedPlant('💛 感谢了自己一次，内心暖暖的')
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* 花园内 · 赠送好友（AI 寄语贺卡）弹窗 */}
+      <AnimatePresence>
+        {giftModalPlant && (
+          <FlowerGiftCardModal
+            plant={giftModalPlant}
+            onClose={() => setGiftModalPlant(null)}
+          />
         )}
       </AnimatePresence>
 

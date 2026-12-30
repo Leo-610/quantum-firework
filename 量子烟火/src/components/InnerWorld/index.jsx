@@ -78,7 +78,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
   const [showPostCheck, setShowPostCheck] = useState(false)
   const [helperInviteOpen, setHelperInviteOpen] = useState(false)
   const [helperCustomHint, setHelperCustomHint] = useState('')
-  const [ephemeralMode, setEphemeralMode] = useState(false)
+  const [ephemeralMode, setEphemeralMode] = useState(true) // true: 说后即焚（烟火+小朋友安慰+无情绪种子） | false: 时光胶囊（7天胶囊+情绪种子）
   const [capsuleMode, setCapsuleMode] = useState(false)
   const [privacyExpanded, setPrivacyExpanded] = useState(false)
   const [lastProvider, setLastProvider] = useState(null)
@@ -180,14 +180,17 @@ export default function InnerWorldPanel({ isMobile = false }) {
     setLastSubmittedTopic(currentText)
     setMicroActionDone(false)
 
-    // 宣泄话语即时转化为轻量烟火正反馈（60fps 零卡顿）
+    // 宣泄话语即时转化为烟火正反馈（说后即焚释放更盛大的消散烟火）
     window.__qf_playFireworkShow?.({
-      power: 66,
-      label: isUnlinked ? '私密星海' : currentLocName,
+      power: ephemeralMode ? 84 : 66,
+      label: ephemeralMode
+        ? '🎆 负能量已随烟火消散 · 送你 1 颗纯净无情绪种子'
+        : (isUnlinked ? '私密星海' : currentLocName),
+      centered: ephemeralMode,
     })
 
-    // 1. 流式 AI 回应（开启新一轮轻续聊上下文，支持温柔陪伴 / 8岁小学生神回复）
-    const activePersona = releaseMode === 'kid' ? 'kid' : 'gentle'
+    // 1. 流式 AI 回应（说后即焚强制走「小朋友体」温柔安慰）
+    const activePersona = ephemeralMode ? 'kid' : (releaseMode === 'kid' ? 'kid' : 'gentle')
     setStressAfter(null)
     setHelperInviteOpen(false)
     const replyPromise = sendMessage({
@@ -208,8 +211,26 @@ export default function InnerWorldPanel({ isMobile = false }) {
       }
     })
 
-    // 2. 情绪工作流（若开启「仅倾诉不留记录」，仅展示 AI 回应，不落盘不种图）
-    if (!ephemeralMode) {
+    // 2. 种子与情绪工作流
+    if (ephemeralMode) {
+      // 说后即焚：不保存负面原文，直接赠送 1 颗“无情绪”纯净种子落入 3D 花园
+      const pureSeed = addPlant({
+        lng: isUnlinked ? null : loc?.lng ?? null,
+        lat: isUnlinked ? null : loc?.lat ?? null,
+        locationId: selectedLoc,
+        locationName: isUnlinked ? '秘密花园' : currentLocName,
+        locationMode: isUnlinked ? 'unlinked' : 'area',
+        plantType: 'star',
+        color: '#38bdf8',
+        glow: '#7dd3fc',
+        emotionFree: true,
+        echoText: '这是一颗由烟火化成的“无情绪”纯净种子：刚才的压力已彻底焚散，它只陪你在 3D 花园里安心长大。',
+      })
+      setPlantData(pureSeed)
+      setLatestEcho(pureSeed.echoText)
+      setShowPlant(true)
+    } else {
+      // 时光胶囊（7 天后打开）+ 1 颗专属情绪种子
       try {
         const result = await runEmotionWorkflow({
           userText: currentText,
@@ -232,8 +253,10 @@ export default function InnerWorldPanel({ isMobile = false }) {
           plantType: result.plant_type,
           color: result.plant_color,
           glow: result.plant_glow,
+          userNote: currentText,
           echoText: result.echo_text,
-          ...(capsuleMode ? { capsuleUnlockAt: Date.now() + 7 * 24 * 3600 * 1000, capsuleOpened: false } : {}),
+          capsuleUnlockAt: Date.now() + 7 * 24 * 3600 * 1000,
+          capsuleOpened: false,
         })
 
         setPlantData(savedPlant)
@@ -254,10 +277,6 @@ export default function InnerWorldPanel({ isMobile = false }) {
         console.error('情绪工作流错误:', e)
         setError('感通失败，出了一点小问题 — 稍候再试试？')
       }
-    } else {
-      setShowPlant(false)
-      setPlantData(null)
-      setLatestEcho(null)
     }
 
     await replyPromise
@@ -475,7 +494,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
                 <MessageCircle size={12} />
                 {releaseMode === 'kid' ? '随便说说今天的事，听 8 岁小学生脑洞答' : '自由说说此刻的想法或今日小事'}
               </p>
-              <div className="inline-flex items-center gap-2.5">
+              <div className="inline-flex items-center gap-2">
                 {voiceSupported && (
                   <button
                     type="button"
@@ -491,30 +510,45 @@ export default function InnerWorldPanel({ isMobile = false }) {
                     {listening ? '聆听中…' : '语音输入'}
                   </button>
                 )}
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-cyan-300/65 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={ephemeralMode}
-                    onChange={e => {
-                      setEphemeralMode(e.target.checked)
-                      if (e.target.checked) setCapsuleMode(false)
-                    }}
-                    className="accent-cyan-400 rounded cursor-pointer"
-                  />
-                  <span>仅倾诉不留记录</span>
-                </label>
-                {!ephemeralMode && (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-violet-300/75 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={capsuleMode}
-                      onChange={e => setCapsuleMode(e.target.checked)}
-                      className="accent-violet-400 rounded cursor-pointer"
-                    />
-                    <span>封存7天胶囊</span>
-                  </label>
-                )}
               </div>
+            </div>
+
+            {/* 导师流程图核心二选一：【说后即焚】 vs 【时光胶囊】 */}
+            <div className="grid grid-cols-2 gap-2 mb-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setEphemeralMode(true)
+                  setCapsuleMode(false)
+                }}
+                className={`p-2.5 rounded-xl border text-left transition-all ${
+                  ephemeralMode
+                    ? 'border-amber-300/75 bg-amber-500/18 shadow-[0_0_12px_rgba(251,191,36,0.2)]'
+                    : 'border-white/10 bg-black/25 hover:border-amber-400/35'
+                }`}
+              >
+                <p className="text-xs font-mono font-bold text-amber-100">🔥 说后即焚</p>
+                <p className="text-[10px] text-amber-100/70 mt-0.5 leading-snug">
+                  化成烟火消失 · 小朋友体安慰 + 1 颗无情绪种子
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEphemeralMode(false)
+                  setCapsuleMode(true)
+                }}
+                className={`p-2.5 rounded-xl border text-left transition-all ${
+                  !ephemeralMode
+                    ? 'border-violet-300/75 bg-violet-500/20 shadow-[0_0_12px_rgba(167,139,250,0.22)]'
+                    : 'border-white/10 bg-black/25 hover:border-violet-400/35'
+                }`}
+              >
+                <p className="text-xs font-mono font-bold text-violet-100">⏳ 时光胶囊</p>
+                <p className="text-[10px] text-violet-100/75 mt-0.5 leading-snug">
+                  封存 7 天后打开 + 1 颗专属情绪种子
+                </p>
+              </button>
             </div>
             {voiceError && (
               <p className="text-[11px] text-amber-300/85 font-mono mb-1.5">{voiceError}</p>
@@ -588,11 +622,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
             ) : (
               <span className="inline-flex items-center justify-center gap-2">
                 <Send size={14} />
-                {releaseMode === 'kid'
-                  ? '听 8 岁小学生神回复（+10 烟火值）'
-                  : (ephemeralMode
-                    ? '开始倾诉（不留本地记录）'
-                    : (isUnlinked ? '安放此刻（不关联地点）' : '种下此刻，点亮片区（+10 烟火值）'))}
+                {ephemeralMode
+                  ? '🎆 说后即焚 · 炸成烟火领纯净种子（+10 烟火值）'
+                  : '⏳ 封存 7 天时光胶囊 · 领专属情绪种子（+10 烟火值）'}
               </span>
             )}
           </button>

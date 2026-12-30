@@ -38,7 +38,10 @@ export default function OuterWorldPanel({ isMobile = false }) {
   const preferredOuterPlaceId = useWorldStore(s => s.preferredOuterPlaceId)
   const clearPreferredTargets = useWorldStore(s => s.clearPreferredTargets)
   const addLog = useFoodStore(s => s.addLog)
+  const foodLogs = useFoodStore(s => s.logs)
   const addEnergy = useEmotionStore(s => s.addEnergy)
+  const alreadyRoastedHere = (foodLogs || []).some(l => l.canteenId === selectedCanteen)
+  const currentCanteenName = CANTEENS.find(c => c.id === selectedCanteen)?.name || '当前地点'
 
   useEffect(() => {
     if (preferredOuterPlaceId && CANTEENS.some(c => c.id === preferredOuterPlaceId)) {
@@ -73,7 +76,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
   }
 
   const handleSubmit = async () => {
-    if (!review.trim() || isLoading) return
+    if (!review.trim() || isLoading || alreadyRoastedHere) return
     setIsLoading(true)
     setResult(null)
     setError(null)
@@ -194,26 +197,37 @@ export default function OuterWorldPanel({ isMobile = false }) {
       {/* 文体选择 */}
       <StyleRewriter selected={style} onSelect={setStyle} isMobile={isMobile} />
 
-      {/* 提交 */}
-      <button
-        onClick={handleSubmit}
-        disabled={isLoading || !review.trim()}
-        className={`
-          btn-ember w-full py-3.5 text-sm tracking-wider transition-all touch-target
-          ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
-        `}
-      >
-        {isLoading ? (
-          <span className="flex items-center justify-center gap-2">
-            <span className="inline-block w-4 h-4 border-2 border-orange-400/30 border-t-orange-400 rounded-full animate-spin" />
-            文豪正在创作...
-          </span>
-        ) : (
-          <span className="inline-flex items-center justify-center gap-2">
-            <Sparkles size={14} /> 一键文豪化 · 生成战力图
-          </span>
-        )}
-      </button>
+      {/* 提交（一个地点限吐槽 1 次） */}
+      {alreadyRoastedHere ? (
+        <div className="rounded-xl border border-amber-400/40 bg-amber-500/12 p-3 text-center space-y-1.5">
+          <p className="text-xs font-mono font-bold text-amber-100">
+            ✅ 你已吐槽过「{currentCanteenName}」（每个地点限吐槽 1 次）
+          </p>
+          <p className="text-[11px] text-amber-100/75">
+            可以给上方榜单里的热评点 <strong className="text-pink-200">🌸 送花</strong>，或切换上方其他食堂继续吐槽！
+          </p>
+        </div>
+      ) : (
+        <button
+          onClick={handleSubmit}
+          disabled={isLoading || !review.trim()}
+          className={`
+            btn-ember w-full py-3.5 text-sm tracking-wider transition-all touch-target
+            ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
+          `}
+        >
+          {isLoading ? (
+            <span className="flex items-center justify-center gap-2">
+              <span className="inline-block w-4 h-4 border-2 border-orange-400/30 border-t-orange-400 rounded-full animate-spin" />
+              文豪正在创作...
+            </span>
+          ) : (
+            <span className="inline-flex items-center justify-center gap-2">
+              <Sparkles size={14} /> 一键文豪化吐槽（本点位限 1 次）
+            </span>
+          )}
+        </button>
+      )}
 
       {/* 错误提示 */}
       {error && (

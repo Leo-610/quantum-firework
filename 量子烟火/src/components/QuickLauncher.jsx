@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { Sparkles, Sprout, Flame, TrendingDown, Heart, ArrowRight } from 'lucide-react'
 import { campus, SCENE_ID } from '../config/campus'
 import { useWorldStore } from '../store/worldStore'
+import { useEmotionStore, getTodayDateKey } from '../store/emotionStore'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
 
@@ -15,6 +16,10 @@ export default function QuickLauncher({ isMobile = false }) {
   const openInnerWithMode = useWorldStore(s => s.openInnerWithMode)
   const setGardenOpen = useWorldStore(s => s.setGardenOpen)
   const openOuterRedBlack = useWorldStore(s => s.openOuterRedBlack)
+  const flowerBalance = useEmotionStore(s => s.flowerBalance)
+  const dailyFreeFlowerDate = useEmotionStore(s => s.dailyFreeFlowerDate)
+  const freeFlowers = dailyFreeFlowerDate === getTodayDateKey() ? 0 : 1
+  const totalFlowers = freeFlowers + (Number(flowerBalance) || 0)
   const [liveStats, setLiveStats] = useState(null)
 
   useEffect(() => {
@@ -53,68 +58,80 @@ export default function QuickLauncher({ isMobile = false }) {
               今天想怎么玩？选一条主线直接开始
             </p>
             <p className="text-[10px] text-cyan-100/70 mt-0.5 leading-snug">
-              <strong className="text-amber-200">烟火</strong>＝把情绪化作烟火与种子；
-              <strong className="text-emerald-200">花园</strong>＝浇水舒缓、采花送同学
+              <strong className="text-amber-200">里世界</strong>＝压力变烟火与种子，养花收获花花；
+              <strong className="text-orange-200">表世界</strong>＝美食红黑榜，用花花送花打榜
             </p>
           </div>
-          {topArea && (
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event('qf-open-rank'))}
-              className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 transition-colors cursor-pointer"
-              title="点击查看全校/社区片区战力 PK 榜与公益实效看板"
+          <div className="flex items-center gap-1.5">
+            <span
+              className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded-full border border-pink-400/45 bg-pink-500/15 text-pink-100"
+              title="每日免费 1 朵 + 里世界 3D 花园收获的花花，可用于表世界送花或赠送好友"
             >
-              <Flame size={10} className="text-amber-300" />
-              领跑：{topArea.name} {topArea.points}⚡ · 榜单 ↗
-            </button>
-          )}
+              🌸 {totalFlowers} 朵花花
+            </span>
+            {topArea && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event('qf-open-rank'))}
+                className="shrink-0 inline-flex items-center gap-1 text-[10px] font-mono px-2.5 py-1 rounded-full border border-amber-400/50 bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 transition-colors cursor-pointer"
+                title="点击查看全校/社区片区战力 PK 榜与公益实效看板"
+              >
+                <Flame size={10} className="text-amber-300" />
+                领跑：{topArea.name} {topArea.points}⚡ · 榜单 ↗
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* 主线入口 1（情绪宣泄者）：高辨识度主 CTA */}
-        <button
-          type="button"
-          onClick={() => openInnerWithMode('kid')}
-          className="w-full flex items-center justify-between gap-3 py-2.5 px-3.5 rounded-xl border border-cyan-300/70 bg-gradient-to-r from-cyan-500/30 via-sky-500/20 to-violet-500/25 hover:from-cyan-500/40 hover:to-violet-500/35 text-left transition-all shadow-[0_0_20px_rgba(15,240,252,0.2)]"
-        >
-          <div className="min-w-0">
-            <p className="text-xs sm:text-sm font-bold text-white inline-flex items-center gap-1.5">
-              ✨ 我想说说今天 · 炸成烟火领种子
-            </p>
-            <p className="text-[10px] text-cyan-100/80 mt-0.5 truncate">
-              主线闭环：① 自由倾诉 → ② 绽放烟火 & 领种子 → ③ 去 3D 花园种下
-            </p>
-          </div>
-          <span className="shrink-0 inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-1 rounded-lg bg-cyan-400/25 border border-cyan-300/50 text-cyan-50">
-            开始 <ArrowRight size={12} />
-          </span>
-        </button>
-
-        {/* 分流入口 2 & 3（好奇逛逛者）：直达 3D 花园 / 现实生活红黑榜 */}
-        <div className="grid grid-cols-2 gap-2">
+        {/* 主线双入口（对应导师流程图：自由选择去里世界释放压力 / 去表世界看看什么好吃） */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => setGardenOpen(true)}
-            className="flex items-center gap-2 py-2 px-3 rounded-xl border border-emerald-400/55 bg-emerald-500/18 hover:bg-emerald-500/30 text-left transition-all"
+            onClick={() => openInnerWithMode('kid')}
+            className="flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl border border-cyan-300/70 bg-gradient-to-r from-cyan-500/28 via-sky-500/18 to-violet-500/22 hover:from-cyan-500/38 hover:to-violet-500/32 text-left transition-all shadow-[0_0_18px_rgba(15,240,252,0.16)]"
           >
-            <Sprout size={17} className="text-emerald-300 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[11px] font-mono font-bold text-emerald-50 truncate">逛逛 3D 治愈花园</p>
-              <p className="text-[9px] text-emerald-200/80 truncate">呼吸浇水 · 喊压力 · 采花送人</p>
+              <p className="text-xs font-bold text-white truncate">
+                ✨ 去里世界释放压力
+              </p>
+              <p className="text-[10px] text-cyan-100/80 mt-0.5 truncate">
+                把说不出口的压力变成一束烟火 → 种花收获花花
+              </p>
             </div>
+            <ArrowRight size={14} className="text-cyan-200 shrink-0" />
           </button>
 
           <button
             type="button"
             onClick={openOuterRedBlack}
-            className="flex items-center gap-2 py-2 px-3 rounded-xl border border-orange-400/55 bg-orange-500/18 hover:bg-orange-500/30 text-left transition-all"
+            className="flex items-center justify-between gap-2.5 py-2.5 px-3 rounded-xl border border-orange-400/65 bg-gradient-to-r from-orange-500/25 via-amber-500/18 to-rose-500/20 hover:from-orange-500/35 hover:to-rose-500/30 text-left transition-all shadow-[0_0_18px_rgba(255,107,53,0.16)]"
           >
-            <Flame size={17} className="text-orange-300 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[11px] font-mono font-bold text-orange-50 truncate">现实生活红黑榜</p>
-              <p className="text-[9px] text-orange-200/80 truncate">食堂/周边点评 · 红黑热榜</p>
+              <p className="text-xs font-bold text-orange-50 truncate">
+                🔥 去表世界看看什么好吃
+              </p>
+              <p className="text-[10px] text-orange-100/80 mt-0.5 truncate">
+                美食烟火焚烧烦恼 · 看好吃榜 / 送花 / 吐槽
+              </p>
             </div>
+            <ArrowRight size={14} className="text-orange-200 shrink-0" />
           </button>
         </div>
+
+        {/* 快捷直达 3D 治愈花园 */}
+        <button
+          type="button"
+          onClick={() => setGardenOpen(true)}
+          className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-xl border border-emerald-400/50 bg-emerald-500/15 hover:bg-emerald-500/25 text-left transition-all"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Sprout size={15} className="text-emerald-300 shrink-0" />
+            <p className="text-[11px] font-mono font-bold text-emerald-50 truncate">
+              直达 3D 治愈花园 · 呐喊 / 4秒深呼吸 / 理毛线 / 感谢自己 → 收获花花
+            </p>
+          </div>
+          <span className="shrink-0 text-[10px] font-mono text-emerald-200">进入 ↗</span>
+        </button>
 
         {/* 公益实效透明微条 */}
         {liveStats && (

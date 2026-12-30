@@ -11,6 +11,13 @@ const DEFAULT_META = {
   energyPoints: 0,
   areaEnergy: {},
   stressLogs: [],
+  flowerBalance: 0,
+  dailyFreeFlowerDate: '',
+}
+
+export function getTodayDateKey() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 function buildDemoMeta() {
@@ -23,6 +30,8 @@ function buildDemoMeta() {
       { id: 'demo-s1', before: 4, after: 2, delta: 2, mode: 'shout', areaName: SCENE_ID === 'community' ? '元大都公园' : '操场', timestamp: new Date(Date.now() - 7200_000).toISOString() },
       { id: 'demo-s2', before: 4, after: 3, delta: 1, mode: 'kid', areaName: SCENE_ID === 'community' ? '明光村小区' : '思源楼', timestamp: new Date(Date.now() - 3600_000).toISOString() },
     ],
+    flowerBalance: 3,
+    dailyFreeFlowerDate: '',
   }
 }
 
@@ -36,6 +45,8 @@ function safeLoadMeta() {
       energyPoints: Number(parsed.energyPoints) || 0,
       areaEnergy: parsed.areaEnergy && typeof parsed.areaEnergy === 'object' ? parsed.areaEnergy : {},
       stressLogs: Array.isArray(parsed.stressLogs) ? parsed.stressLogs : [],
+      flowerBalance: Math.max(0, Number(parsed.flowerBalance) || 0),
+      dailyFreeFlowerDate: typeof parsed.dailyFreeFlowerDate === 'string' ? parsed.dailyFreeFlowerDate : '',
     }
   } catch {
     return { ...DEFAULT_META }
@@ -158,10 +169,12 @@ export const useEmotionStore = create((set, get) => ({
   // 已种下的情绪植物列表 [{id, lat, lng, locationId, locationName, locationMode, plantType, color, glow, echoText, timestamp}]
   plants: safeLoadPlants(),
 
-  // 烟火能量值 & 片区能量分布 & 压力前后测记录
+  // 烟火能量值 & 片区能量分布 & 压力前后测记录 & 花花背包（表里世界联动货币）
   energyPoints: initialMeta.energyPoints,
   areaEnergy: initialMeta.areaEnergy,
   stressLogs: initialMeta.stressLogs,
+  flowerBalance: initialMeta.flowerBalance,
+  dailyFreeFlowerDate: initialMeta.dailyFreeFlowerDate,
 
   // 是否处于 ?demo=1 演示模式
   isDemo: DEMO_ACTIVE,
@@ -255,7 +268,7 @@ export const useEmotionStore = create((set, get) => ({
     return nextStage
   },
 
-  /** 采摘盛放植物（防重复采摘同一茬） */
+  /** 采摘盛放植物（防重复采摘同一茬，收获 +1 朵花花可用于表世界送花或赠送好友） */
   harvestPlant: (id) => {
     let didHarvest = false
     const plants = get().plants.map(p => {
@@ -270,10 +283,31 @@ export const useEmotionStore = create((set, get) => ({
       }
     })
     if (didHarvest) {
+      const flowerBalance = (Number(get().flowerBalance) || 0) + 1
+      const { energyPoints, areaEnergy, stressLogs, dailyFreeFlowerDate } = get()
       persistPlants(plants)
-      set({ plants })
+      persistMeta({ energyPoints, areaEnergy, stressLogs, flowerBalance, dailyFreeFlowerDate })
+      set({ plants, flowerBalance })
     }
     return didHarvest
+  },
+
+  /** 消耗 1 朵花花（优先使用今日免费 1 朵，用完后消耗里世界花园收获的花花） */
+  spendFlower: () => {
+    const today = getTodayDateKey()
+    const { energyPoints, areaEnergy, stressLogs, flowerBalance, dailyFreeFlowerDate } = get()
+    if (dailyFreeFlowerDate !== today) {
+      persistMeta({ energyPoints, areaEnergy, stressLogs, flowerBalance, dailyFreeFlowerDate: today })
+      set({ dailyFreeFlowerDate: today })
+      return { ok: true, usedFree: true }
+    }
+    if ((Number(flowerBalance) || 0) > 0) {
+      const nextBalance = flowerBalance - 1
+      persistMeta({ energyPoints, areaEnergy, stressLogs, flowerBalance: nextBalance, dailyFreeFlowerDate })
+      set({ flowerBalance: nextBalance })
+      return { ok: true, usedFree: false }
+    }
+    return { ok: false, usedFree: false }
   },
 
   /** 修剪已采摘植物，重新蓄力孕育下一茬（回到含苞期，浇水 1 次即可再盛放） */
@@ -313,8 +347,8 @@ export const useEmotionStore = create((set, get) => ({
     if (areaName && areaName !== '未关联地点') {
       areaEnergy[areaName] = (areaEnergy[areaName] || 0) + delta
     }
-    const stressLogs = get().stressLogs
-    persistMeta({ energyPoints, areaEnergy, stressLogs })
+    const { stressLogs, flowerBalance, dailyFreeFlowerDate } = get()
+    persistMeta({ energyPoints, areaEnergy, stressLogs, flowerBalance, dailyFreeFlowerDate })
     set({ energyPoints, areaEnergy })
     reportPublicStats({ type: eventType, points: delta, areaName })
   },
@@ -332,9 +366,8 @@ export const useEmotionStore = create((set, get) => ({
       timestamp: new Date().toISOString(),
     }
     const stressLogs = [...get().stressLogs.slice(-29), entry]
-    const energyPoints = get().energyPoints
-    const areaEnergy = get().areaEnergy
-    persistMeta({ energyPoints, areaEnergy, stressLogs })
+    const { energyPoints, areaEnergy, flowerBalance, dailyFreeFlowerDate } = get()
+    persistMeta({ energyPoints, areaEnergy, stressLogs, flowerBalance, dailyFreeFlowerDate })
     set({ stressLogs })
     reportPublicStats({ type: 'stress_check', areaName: entry.areaName, stressDelta: entry.delta })
     return entry
