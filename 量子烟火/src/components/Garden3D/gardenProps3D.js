@@ -1546,75 +1546,46 @@ export function buildScenicTree(scale = 1, sakura = false, woodTex) {
     g.add(bMesh)
   }
 
-  // 1) 柔和内胆树冠（提供饱满体积与内部暗部阴影，缩小半径避免显出圆球硬边）
-  const innerColor = sakura ? 0xf472b6 : 0x15803d
-  const innerMat = new THREE.MeshStandardMaterial({
-    color: innerColor,
-    roughness: 0.85,
-  })
-  const innerCores = [
-    [0, 2.35, 0, 0.78],
-    [0.58, 1.98, 0.28, 0.54],
-    [-0.58, 2.02, 0.22, 0.56],
-    [0.16, 2.0, -0.56, 0.54],
-    [-0.32, 2.05, -0.45, 0.5],
-    [0, 2.86, 0, 0.48],
-  ]
-  for (const [x, y, z, r] of innerCores) {
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), innerMat)
-    core.position.set(x, y, z)
-    core.castShadow = true
-    g.add(core)
-  }
-
-  // 2) InstancedMesh 220 簇细密蓬松花瓣/叶片外衣（彻底打碎气球轮廓，还原概念图手绘级蓬松树冠！）
-  const tuftGeo = cachedGeo('tree_foliage_tuft', () => new THREE.IcosahedronGeometry(0.24, 1))
-  const tuftMat = cachedMat(`tree_tuft_${sakura ? 'sakura' : 'green'}`, () => new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: sakura ? 0x9d174d : 0x064e3b,
-    emissiveIntensity: sakura ? 0.12 : 0.06,
-    roughness: 0.74,
-  }))
-
+  // 18 团大小错落、深浅层次渐变的蓬松花团/叶团（还原概念图饱满蓬松树冠）
   const palette = sakura
-    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xffe4ef, 0xfecdd3, 0xfff1f2]
-    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80, 0x166534, 0x65a30d]
+    ? [0xf9a8d4, 0xfbcfe8, 0xf472b6, 0xffe4ef, 0xfecdd3]
+    : [0x15803d, 0x16a34a, 0x22c55e, 0x4ade80, 0x166534]
 
-  const tuftCount = 210
-  const inst = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftCount)
-  const dummy = new THREE.Object3D()
-  const col = new THREE.Color()
-
-  for (let i = 0; i < tuftCount; i++) {
-    // 黄金螺旋球面分布 + 自然分层偏置
-    const u = (i + 0.5) / tuftCount
-    const phi = Math.acos(1 - 2 * u)
-    const theta = Math.PI * (1 + Math.sqrt(5)) * i
-
-    const baseR = 0.88 + ((i * 17) % 10) * 0.055
-    const sx = Math.sin(phi) * Math.cos(theta) * baseR * 1.18
-    const sy = Math.cos(phi) * baseR * 0.88 + 2.38
-    const sz = Math.sin(phi) * Math.sin(theta) * baseR * 1.12
-
-    dummy.position.set(sx, sy, sz)
-    dummy.rotation.set(i * 0.7, i * 1.1, i * 0.4)
-    const sc = 0.65 + ((i * 13) % 9) * 0.09
-    dummy.scale.set(sc * 1.15, sc * 0.82, sc)
-    dummy.updateMatrix()
-    inst.setMatrixAt(i, dummy.matrix)
-
-    // 顶部受光偏浅亮，底部偏深沉，打造自然体积光感
-    const heightRatio = Math.max(0, Math.min(1, (sy - 1.55) / 1.75))
-    const baseHex = palette[i % palette.length]
-    col.setHex(baseHex)
-    col.offsetHSL(0, 0, (heightRatio - 0.45) * 0.1)
-    inst.setColorAt(i, col)
-  }
-  inst.instanceMatrix.needsUpdate = true
-  if (inst.instanceColor) inst.instanceColor.needsUpdate = true
-  inst.castShadow = true
-  inst.receiveShadow = true
-  g.add(inst)
+  const puffs = [
+    [0, 2.35, 0, 0.96],
+    [0.72, 1.95, 0.36, 0.74],
+    [-0.72, 2.02, 0.3, 0.76],
+    [0.2, 1.96, -0.74, 0.72],
+    [-0.44, 2.05, -0.58, 0.68],
+    [0.64, 2.1, -0.44, 0.66],
+    [-0.22, 1.88, 0.72, 0.68],
+    [0.32, 1.85, 0.68, 0.64],
+    [0.52, 2.58, 0.28, 0.64],
+    [-0.48, 2.6, 0.22, 0.64],
+    [0.18, 2.62, -0.48, 0.62],
+    [-0.36, 2.64, -0.34, 0.58],
+    [0.88, 2.25, -0.05, 0.56],
+    [-0.86, 2.28, -0.08, 0.56],
+    [0.05, 2.98, 0.14, 0.58],
+    [-0.18, 2.95, -0.18, 0.54],
+    [0.24, 2.92, -0.12, 0.52],
+    [0, 3.22, 0, 0.44],
+  ]
+  puffs.forEach(([x, y, z, r], i) => {
+    const m = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(r, 2),
+      new THREE.MeshStandardMaterial({
+        color: palette[i % palette.length],
+        emissive: sakura ? 0xbe185d : 0x064e3b,
+        emissiveIntensity: sakura ? 0.15 : 0.08,
+        roughness: 0.72,
+      })
+    )
+    m.position.set(x, y, z)
+    m.castShadow = true
+    m.receiveShadow = true
+    g.add(m)
+  })
 
   g.scale.setScalar(scale)
   return g
