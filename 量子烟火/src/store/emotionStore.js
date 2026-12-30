@@ -191,24 +191,27 @@ export const useEmotionStore = create((set, get) => ({
 
   addPlant: (plant) => {
     const currPlants = get().plants
-    const slots = buildGardenSlots(currPlants)
-
-    let targetSlot =
-      Number.isInteger(plant.gardenSlot) && plant.gardenSlot >= 0 && plant.gardenSlot < 9 && !slots[plant.gardenSlot]
-        ? plant.gardenSlot
-        : slots.findIndex(s => s === null)
-
     let updatedPlants = currPlants
-    // 若 9 格全满，自动将最早入园的一株归档到图鉴，腾出它的固定槽位
-    if (targetSlot === -1) {
-      const oldestInGarden = currPlants.find(p => !p.archivedFromGarden && Number.isInteger(p.gardenSlot))
-      if (oldestInGarden) {
-        targetSlot = oldestInGarden.gardenSlot
-        updatedPlants = currPlants.map(p =>
-          p.id === oldestInGarden.id ? { ...p, archivedFromGarden: true } : p
-        )
-      } else {
-        targetSlot = 0
+    let targetSlot = null
+
+    if (!plant.archivedFromGarden) {
+      const slots = buildGardenSlots(currPlants)
+      targetSlot =
+        Number.isInteger(plant.gardenSlot) && plant.gardenSlot >= 0 && plant.gardenSlot < 9 && !slots[plant.gardenSlot]
+          ? plant.gardenSlot
+          : slots.findIndex(s => s === null)
+
+      // 若 9 格全满，自动将最早入园的一株归档到图鉴，腾出它的固定槽位
+      if (targetSlot === -1) {
+        const oldestInGarden = currPlants.find(p => !p.archivedFromGarden && Number.isInteger(p.gardenSlot))
+        if (oldestInGarden) {
+          targetSlot = oldestInGarden.gardenSlot
+          updatedPlants = currPlants.map(p =>
+            p.id === oldestInGarden.id ? { ...p, archivedFromGarden: true } : p
+          )
+        } else {
+          targetSlot = 0
+        }
       }
     }
 

@@ -21,6 +21,7 @@ import {
   CloudSnow,
   CloudFog,
   ChevronDown,
+  PenLine,
 } from 'lucide-react'
 import { useEmotionStore, getRoleBadge, buildGardenSlots } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
@@ -46,6 +47,15 @@ const STATUE_QUOTES = [
   '草帽小精灵眨了眨眼：“你种下的每一株花，都在替你记住温柔的瞬间。”',
   '草帽小精灵挥挥手：“今天哪怕只浇了一次水，也很了不起呀！”',
   '草帽小精灵笑着说：“累的时候就来花园里转一转，这里不催你赶路。”',
+]
+
+const DIARY_MOODS = [
+  { id: 'calm', label: '😌 平静' },
+  { id: 'tired', label: '🌧️ 疲惫' },
+  { id: 'anxious', label: '🤯 焦虑' },
+  { id: 'happy', label: '✨ 开心' },
+  { id: 'night', label: '🌙 深夜emo' },
+  { id: 'recharge', label: '💪 充能' },
 ]
 
 /**
@@ -96,6 +106,10 @@ export default function Garden3DScene() {
   const [sendingGlimmer, setSendingGlimmer] = useState(false)
   const [shoutModalOpen, setShoutModalOpen] = useState(false)
   const [diaryOpen, setDiaryOpen] = useState(false)
+  const [diaryText, setDiaryText] = useState('')
+  const [diaryMood, setDiaryMood] = useState('calm')
+  const [diaryWithSeed, setDiaryWithSeed] = useState(true)
+  const [savingDiary, setSavingDiary] = useState(false)
 
   useEffect(() => {
     if (isGardenOpen && Number.isInteger(preferredGardenSlot)) {
@@ -216,6 +230,7 @@ export default function Garden3DScene() {
         plantType: result.plant_type,
         color: result.plant_color,
         glow: result.plant_glow,
+        userNote: text,
         echoText: result.echo_text,
         growthStage: 0,
         gardenSlot: slots[selectedSlot] ? undefined : selectedSlot,
@@ -231,6 +246,80 @@ export default function Garden3DScene() {
       showToast('种下种子时遇到一点小波动，请再试一次')
     } finally {
       setPlanting(false)
+    }
+  }
+
+  /** 在花园情绪日记本中写一条私密倾诉日记（可选同时在 3D 花园种下情绪种子并获得 AI 温柔回响） */
+  const handleSaveDiary = async () => {
+    const text = diaryText.trim()
+    if (!text || savingDiary) return
+    const moodObj = DIARY_MOODS.find(m => m.id === diaryMood) || DIARY_MOODS[0]
+    setSavingDiary(true)
+    try {
+      if (diaryWithSeed) {
+        const result = await runEmotionWorkflow({
+          userText: text,
+          location: { name: `${campus.shortName}秘密花园`, unlinked: true },
+        })
+        const created = addPlant({
+          lng: null,
+          lat: null,
+          locationId: 'garden_3d',
+          locationName: `${campus.shortName}秘密花园`,
+          locationMode: 'unlinked',
+          plantType: result.plant_type,
+          color: result.plant_color,
+          glow: result.plant_glow,
+          userNote: text,
+          moodTag: moodObj.label,
+          echoText: result.echo_text,
+          growthStage: 0,
+        })
+        addEnergy(10, '秘密花园')
+        if (Number.isInteger(created?.gardenSlot)) {
+          setSelectedSlot(created.gardenSlot)
+        }
+        setDiaryText('')
+        showToast('📝 日记已安放！AI 已为你生成温柔回响并在 3D 花园种下新种子（+10 烟火值）')
+      } else {
+        addPlant({
+          lng: null,
+          lat: null,
+          locationId: 'garden_diary',
+          locationName: `${campus.shortName}花园日记`,
+          locationMode: 'unlinked',
+          plantType: 'flower',
+          color: '#34d399',
+          glow: '#6ee7b7',
+          userNote: text,
+          moodTag: moodObj.label,
+          echoText: '',
+          archivedFromGarden: true,
+        })
+        addEnergy(5, '秘密花园')
+        setDiaryText('')
+        showToast('📝 私密日记已保存在你的本机花园日记本（+5 烟火值）')
+      }
+    } catch {
+      // 网络波动时降级为纯本地日记保存，绝不丢失用户倾诉内容
+      addPlant({
+        lng: null,
+        lat: null,
+        locationId: 'garden_diary',
+        locationName: `${campus.shortName}花园日记`,
+        locationMode: 'unlinked',
+        plantType: 'flower',
+        color: '#34d399',
+        glow: '#6ee7b7',
+        userNote: text,
+        moodTag: moodObj.label,
+        echoText: '',
+        archivedFromGarden: true,
+      })
+      setDiaryText('')
+      showToast('📝 网络略有波动，已先帮你安全保存为本机私密日记')
+    } finally {
+      setSavingDiary(false)
     }
   }
 
@@ -761,6 +850,72 @@ export default function Garden3DScene() {
                 </button>
               </div>
 
+              {/* 写一条花园倾诉日记 */}
+              <div className="rounded-xl border border-emerald-400/35 bg-emerald-950/25 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-bold text-emerald-200 inline-flex items-center gap-1.5">
+                    <PenLine size={13} /> 写一条倾诉日记
+                  </span>
+                  <span className="text-[10px] font-mono text-emerald-200/55">
+                    仅本机保存 · 随时倾诉
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {DIARY_MOODS.map((m) => {
+                    const active = diaryMood === m.id
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setDiaryMood(m.id)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-mono border transition-colors ${
+                          active
+                            ? 'bg-emerald-400/25 border-emerald-300/65 text-emerald-100 font-bold'
+                            : 'bg-white/5 border-white/10 text-white/65 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={diaryText}
+                  onChange={e => setDiaryText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                      e.preventDefault()
+                      handleSaveDiary()
+                    }
+                  }}
+                  placeholder="在花园里安放此刻的心事、碎碎念或想对自己说的话…（Ctrl/⌘+Enter 保存）"
+                  className="cyber-input w-full rounded-xl p-2.5 text-xs resize-none leading-relaxed"
+                />
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-emerald-100/80 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={diaryWithSeed}
+                      onChange={e => setDiaryWithSeed(e.target.checked)}
+                      className="rounded border-emerald-400/50 bg-black/40 text-emerald-400 focus:ring-0"
+                    />
+                    <span>同时种下 3D 种子并获 AI 回响</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSaveDiary}
+                    disabled={savingDiary || !diaryText.trim()}
+                    className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono font-bold border border-emerald-400/60 bg-emerald-500/30 text-white hover:bg-emerald-500/45 disabled:opacity-45 transition-colors"
+                  >
+                    <Send size={12} /> {savingDiary ? '安放中…' : '记入日记'}
+                  </button>
+                </div>
+              </div>
+
               <TimeCapsuleCard />
               <PlantCodex />
 
@@ -812,12 +967,28 @@ export default function Garden3DScene() {
                       const v = resolvePlantVisual(p.plantType)
                       return (
                         <div key={p.id} className="rounded-lg border border-white/10 bg-slate-950/60 p-2.5 flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-mono text-emerald-200 font-semibold">
-                              {v.name} · {p.locationName || '秘密花园'}
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-mono text-emerald-200 font-semibold flex items-center flex-wrap gap-1.5">
+                              {p.moodTag && (
+                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/30 text-[10px] text-emerald-100">
+                                  {p.moodTag}
+                                </span>
+                              )}
+                              <span>{v.name} · {p.locationName || '秘密花园'}</span>
                             </p>
+                            {p.userNote && (
+                              <p className="text-xs text-white/90 mt-1.5 leading-relaxed whitespace-pre-wrap break-words">
+                                {p.userNote}
+                              </p>
+                            )}
                             {p.echoText && (
-                              <p className="text-xs text-cyan-100/75 mt-1 leading-relaxed">{p.echoText}</p>
+                              <p className={`text-xs leading-relaxed ${
+                                p.userNote
+                                  ? 'mt-1.5 pl-2 border-l-2 border-cyan-400/45 text-cyan-200/75 italic'
+                                  : 'mt-1 text-cyan-100/75'
+                              }`}>
+                                {p.userNote ? `✨ 花园回响：${p.echoText}` : p.echoText}
+                              </p>
                             )}
                             <p className="text-[9px] font-mono text-white/40 mt-1">
                               {p.timestamp ? new Date(p.timestamp).toLocaleString('zh-CN') : ''}
