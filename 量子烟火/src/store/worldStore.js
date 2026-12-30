@@ -15,10 +15,11 @@ export const useWorldStore = create((set, get) => ({
   // 选中的地标
   selectedLandmark: null,
 
-  // 从地图地标或首屏启动器快捷跳转时预选的地点/烟火点/释压模式
+  // 从地图地标或首屏启动器快捷跳转时预选的地点/烟火点/释压模式/花园槽位
   preferredInnerLocationId: null,
   preferredOuterPlaceId: null,
   preferredReleaseMode: null,
+  preferredGardenSlot: null,
 
   // 地图实例（非响应式，直接存引用）
   mapInstance: null,
@@ -56,7 +57,20 @@ export const useWorldStore = create((set, get) => ({
 
   setGardenOpen: (open) => set({
     isGardenOpen: Boolean(open),
-    ...(open ? { isPanelOpen: false, selectedLandmark: null } : {}),
+    ...(open ? { isPanelOpen: false, selectedLandmark: null } : { preferredGardenSlot: null }),
+  }),
+
+  openGardenAtSlot: (slotIdx = null) => set({
+    isGardenOpen: true,
+    isPanelOpen: false,
+    selectedLandmark: null,
+    preferredGardenSlot: Number.isInteger(slotIdx) ? slotIdx : null,
+  }),
+
+  openOuterRedBlack: () => set({
+    world: 'outer',
+    isPanelOpen: true,
+    selectedLandmark: null,
   }),
 
   openInnerAtLocation: (locId) => set({

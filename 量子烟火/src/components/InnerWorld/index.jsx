@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, Clock, ChevronDown, Download, EyeOff, ShieldCheck, Trash2, CheckCircle2, Trees, Coffee, TrainFront, Store, Mic, MicOff, Moon, Sparkles } from 'lucide-react'
+import { MapPin, MessageCircle, Send, Landmark, BookOpen, Laptop, Activity, Home, Leaf, Atom, EyeOff, ShieldCheck, CheckCircle2, Trees, Coffee, TrainFront, Store, Mic, MicOff, Moon, Sparkles, Sprout, ArrowRight } from 'lucide-react'
 import { useEmotionStore } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { useWeatherStore } from '../../store/weatherStore'
@@ -15,13 +15,10 @@ import EchoCard from './EchoCard'
 import PlantEffect from './PlantEffect'
 import PsychDisclaimer from './PsychDisclaimer'
 import CrisisGuardrail, { detectCrisisSignal } from './CrisisGuardrail'
-import PlantCodex from './PlantCodex'
 import GlimmerPoolCard from './GlimmerPoolCard'
-import TimeCapsuleCard from './TimeCapsuleCard'
 import EngineTracePill from './EngineTracePill'
 import { StressPreCheck, StressPostCheck } from './StressCheckBar'
 import ShoutFireworkCard from './ShoutFireworkCard'
-import EmotionGardenPlot from './EmotionGardenPlot'
 
 const UNLINKED_LOC_ID = 'unlinked'
 
@@ -103,6 +100,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
     preferredInnerLocationId,
     preferredReleaseMode,
     clearPreferredTargets,
+    openGardenAtSlot,
   } = useWorldStore()
   const weatherTheme = useWeatherStore(s => s.theme)
 
@@ -181,6 +179,12 @@ export default function InnerWorldPanel({ isMobile = false }) {
     setFollowUpInput('')
     setLastSubmittedTopic(currentText)
     setMicroActionDone(false)
+
+    // 宣泄话语即时转化为轻量烟火正反馈（60fps 零卡顿）
+    window.__qf_playFireworkShow?.({
+      power: 66,
+      label: isUnlinked ? '私密星海' : currentLocName,
+    })
 
     // 1. 流式 AI 回应（开启新一轮轻续聊上下文，支持温柔陪伴 / 8岁小学生神回复）
     const activePersona = releaseMode === 'kid' ? 'kid' : 'gentle'
@@ -295,26 +299,66 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
   return (
     <div className={`flex flex-col gap-3 sm:gap-4 ${isMobile ? 'p-3' : 'p-4'}`}>
-      {/* 标题区 */}
+      {/* 标题区 + 3 步线性主线进度条 */}
       <div className="flex flex-col items-center gap-2 pt-1 sm:pt-2">
-        <Sigil variant="inner" icon={Atom} size={isMobile ? 44 : 52} />
+        <Sigil variant="inner" icon={Atom} size={isMobile ? 42 : 48} />
         <div className="text-center">
           <h2 className="font-display text-lg font-bold neon-text-cyan tracking-widest">
-            量 子 烟 火 · 轻 释 压
+            里 世 界 · 情 绪 舒 缓 闭 环
           </h2>
-          <p className="text-xs text-cyan-400/60 mt-1 font-mono">把紧绷压力（量子）在地图上炸成光（烟火）</p>
+          <p className="text-[11px] text-cyan-300/75 mt-1 font-mono">
+            自由说说今天 → 化作烟火与种子 → 去 3D 花园种下照料
+          </p>
           <div className="mt-2">
             <EngineTracePill isProcessing={isProcessing} lastProvider={lastProvider} />
           </div>
         </div>
       </div>
 
-      {/* 3 个一眼看懂的释压玩法入口（0 提示即上手） */}
+      {/* 线性 3 步引导进度条（让用户一眼看清主线在哪里） */}
+      {(() => {
+        const step = showPlant && plantData ? 2 : 1
+        const items = [
+          { id: 1, label: '① 自由倾诉' },
+          { id: 2, label: '② 烟火 & 种子' },
+          { id: 3, label: '③ 3D花园舒缓' },
+        ]
+        return (
+          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-cyan-400/20 bg-slate-950/60 p-1.5">
+            {items.map((it) => {
+              const active = it.id === step
+              const done = it.id < step
+              return (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => {
+                    if (it.id === 3) openGardenAtSlot(plantData?.gardenSlot ?? null)
+                  }}
+                  className={`py-1.5 px-1 rounded-lg text-[10px] font-mono text-center transition-all ${
+                    active
+                      ? 'bg-cyan-400/25 border border-cyan-300/70 text-white font-bold shadow-[0_0_10px_rgba(15,240,252,0.2)]'
+                      : done
+                        ? 'bg-emerald-500/15 border border-emerald-400/35 text-emerald-200'
+                        : it.id === 3
+                          ? 'bg-emerald-500/10 border border-emerald-400/25 text-emerald-200/85 hover:bg-emerald-500/25 cursor-pointer'
+                          : 'text-cyan-200/45 border border-transparent'
+                  }`}
+                >
+                  {it.label}
+                </button>
+              )
+            })}
+          </div>
+        )
+      })()}
+
+      {/* 3 个高辨识度互动方式（附明确预期收益） */}
       <div className="grid grid-cols-3 gap-1.5">
         {[
-          { id: 'kid', label: '🧒 小学生答', desc: '脑洞降维解压' },
-          { id: 'shout', label: '📣 喊出烟火', desc: '分贝炸开烟火' },
-          { id: 'gentle', label: '🌿 情绪花圃', desc: '温柔陪伴·种花' },
+          { id: 'kid', label: '🧒 小学生答', desc: '脑洞解压·领种子', activeCls: 'border-cyan-300 bg-cyan-500/28 text-white shadow-[0_0_14px_rgba(15,240,252,0.3)]' },
+          { id: 'gentle', label: '🫧 温柔树洞', desc: '轻声陪伴·领种子', activeCls: 'border-emerald-300 bg-emerald-500/25 text-white shadow-[0_0_14px_rgba(52,211,153,0.28)]' },
+          { id: 'shout', label: '📣 喊出烟火', desc: '声控放烟火 +10⚡', activeCls: 'border-amber-300 bg-amber-500/25 text-white shadow-[0_0_14px_rgba(251,191,36,0.28)]' },
         ].map(tab => {
           const active = releaseMode === tab.id
           return (
@@ -322,14 +366,14 @@ export default function InnerWorldPanel({ isMobile = false }) {
               key={tab.id}
               type="button"
               onClick={() => setReleaseMode(tab.id)}
-              className={`rounded-xl px-2 py-2 text-center border transition-all touch-target ${
+              className={`rounded-xl px-2 py-2.5 text-center border transition-all touch-target ${
                 active
-                  ? 'border-cyan-400/70 bg-cyan-400/18 text-white shadow-[0_0_12px_rgba(15,240,252,0.25)]'
-                  : 'border-cyan-400/15 bg-black/25 text-cyan-200/65 hover:border-cyan-400/35'
+                  ? tab.activeCls
+                  : 'border-cyan-400/20 bg-slate-950/55 text-cyan-100/75 hover:border-cyan-300/45 hover:bg-cyan-500/10'
               }`}
             >
               <div className="text-xs font-bold leading-tight">{tab.label}</div>
-              <div className="text-[10px] font-mono opacity-70 mt-0.5">{tab.desc}</div>
+              <div className="text-[9px] font-mono opacity-85 mt-1">{tab.desc}</div>
             </button>
           )
         })}
@@ -337,9 +381,6 @@ export default function InnerWorldPanel({ isMobile = false }) {
 
       {/* 1 秒压力初测（可量化前后变化） */}
       <StressPreCheck value={stressBefore} onChange={setStressBefore} />
-
-      {/* 时光胶囊到期回访 / 封存提示 */}
-      <TimeCapsuleCard />
 
       {/* 天气 × AI 现实共振 & 深夜守夜模式条 */}
       <div className={`rounded-xl px-3 py-2.5 border transition-colors ${
@@ -414,17 +455,7 @@ export default function InnerWorldPanel({ isMobile = false }) {
         </div>
       </div>
 
-      {/* 模式 C（温柔陪伴 · 情绪花圃）：校园/社区专属 3×3 秘密情绪花圃 + 4 秒呼吸浇水 + 盛放采摘微光 */}
-      {releaseMode === 'gentle' && (
-        <EmotionGardenPlot
-          onHarvestToHelper={(hint) => {
-            setHelperCustomHint(hint)
-            setHelperInviteOpen(true)
-          }}
-        />
-      )}
-
-      {/* 模式 A：电子喇叭喊出量子烟火 | 模式 B/C：小学生神回复 / 温柔轻倾诉 */}
+      {/* 模式 A：电子喇叭喊出量子烟火 | 模式 B/C：小学生神回复 / 温柔树洞陪伴 */}
       {releaseMode === 'shout' ? (
         <ShoutFireworkCard
           locationName={isUnlinked ? '私密星海' : currentLocName}
@@ -440,9 +471,9 @@ export default function InnerWorldPanel({ isMobile = false }) {
           {/* 输入区 */}
           <div>
             <div className="flex items-center justify-between mb-2 gap-2 flex-wrap">
-              <p className="text-xs text-cyan-400/65 font-mono inline-flex items-center gap-1">
+              <p className="text-xs text-cyan-300/90 font-mono inline-flex items-center gap-1">
                 <MessageCircle size={12} />
-                {releaseMode === 'kid' ? '把让你头大的事丢给 8 岁小学生' : '说说此刻想放下的压力'}
+                {releaseMode === 'kid' ? '随便说说今天的事，听 8 岁小学生脑洞答' : '自由说说此刻的想法或今日小事'}
               </p>
               <div className="inline-flex items-center gap-2.5">
                 {voiceSupported && (
@@ -498,10 +529,10 @@ export default function InnerWorldPanel({ isMobile = false }) {
               }}
               onKeyDown={e => { if (e.key === 'Enter' && e.ctrlKey) handleSubmit() }}
               placeholder={releaseMode === 'kid'
-                ? '例：绩点掉 0.1 怎么办？/ 方案改到第 8 版还是不满意… 让 8 岁小学生用清奇脑洞帮你瞬间解压！（Ctrl+Enter 发送）'
+                ? '随便说说今天遇到的一件小事、一个脑洞念头，或者此刻窗外的风景… 让 8 岁小学生用清奇脑洞陪你聊！（Ctrl+Enter 发送）'
                 : (isMobile
-                  ? '最近让你有点紧绷的小事，或者想留给这片空间的一句话…'
-                  : '最近让你有点紧绷的小事，或者想留给这片空间的一句话…（Ctrl+Enter 发送）')}
+                  ? '随便写下今天的一个瞬间、一点想法，或者想留给这片空间的一句话…'
+                  : '随便写下今天的一个瞬间、一点想法，或者想留给这片空间的一句话…（Ctrl+Enter 发送）')}
               rows={isMobile ? 3 : 4}
               className="cyber-input rarity-field w-full rounded-lg p-3 text-sm resize-none leading-relaxed"
             />
@@ -649,14 +680,25 @@ export default function InnerWorldPanel({ isMobile = false }) {
         )}
       </AnimatePresence>
 
-      {/* 情绪植物卡片 */}
+      {/* 情绪种子正反馈卡片 + 线性第 3 步直达 3D 花园主按钮 */}
       <AnimatePresence>
         {showPlant && plantData && (
-          <PlantEffect
-            plantData={plantData}
-            onClose={() => setShowPlant(false)}
-            onWithdraw={handleWithdrawPlant}
-          />
+          <div className="space-y-2.5">
+            <PlantEffect
+              plantData={plantData}
+              onClose={() => setShowPlant(false)}
+              onWithdraw={handleWithdrawPlant}
+            />
+            <button
+              type="button"
+              onClick={() => openGardenAtSlot(plantData.gardenSlot)}
+              className="w-full py-3 px-4 rounded-xl border border-emerald-300/75 bg-gradient-to-r from-emerald-500/35 via-teal-500/30 to-cyan-500/30 hover:from-emerald-500/45 hover:to-cyan-500/40 text-white text-xs sm:text-sm font-mono font-bold inline-flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(52,211,153,0.28)] transition-all"
+            >
+              <Sprout size={16} className="text-emerald-200" />
+              Step 3 · 带着这颗种子，去 3D 花园浇水舒缓
+              <ArrowRight size={14} />
+            </button>
+          </div>
         )}
       </AnimatePresence>
 
@@ -705,14 +747,23 @@ export default function InnerWorldPanel({ isMobile = false }) {
         }}
       />
 
-      {/* 历史植物数量 */}
-      <HistoryStats />
-
-      {/* 情绪植物图鉴 */}
-      <PlantCodex />
-
-      {/* 情绪历史时间轴 */}
-      <EmotionHistory onWithdrawPlant={handleWithdrawPlant} />
+      {/* 收口入口：情绪日记、图鉴、呼吸浇水与采花送同学统一整合在 3D 花园中 */}
+      <button
+        type="button"
+        onClick={() => openGardenAtSlot(null)}
+        className="w-full rounded-xl border border-emerald-400/40 bg-gradient-to-r from-emerald-950/60 via-teal-950/50 to-cyan-950/50 hover:border-emerald-300/70 p-3.5 text-left flex items-center justify-between gap-3 transition-all"
+      >
+        <div className="min-w-0">
+          <p className="text-xs font-mono font-bold text-emerald-200 inline-flex items-center gap-1.5">
+            <Sprout size={14} className="text-emerald-300" />
+            进入 3D 治愈花园 · 查看我的情绪日记与图鉴
+          </p>
+          <p className="text-[10px] text-emerald-100/70 mt-1">
+            所有种子、情绪日记、时光胶囊、呼吸浇水与喊出压力均已整合在 3D 花园中
+          </p>
+        </div>
+        <ArrowRight size={16} className="text-emerald-300 shrink-0" />
+      </button>
     </div>
   )
 }

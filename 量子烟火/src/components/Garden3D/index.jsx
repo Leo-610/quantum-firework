@@ -12,12 +12,19 @@ import {
   Heart,
   Send,
   X,
+  Megaphone,
+  BookOpen,
+  Download,
+  Trash2,
 } from 'lucide-react'
 import { useEmotionStore, getRoleBadge, buildGardenSlots } from '../../store/emotionStore'
 import { useWorldStore } from '../../store/worldStore'
 import { campus, SCENE_ID } from '../../config/campus'
 import { runEmotionWorkflow } from '../../api/coze'
 import { resolvePlantVisual, getPlantStageImage } from '../../constants/plantVisuals'
+import ShoutFireworkCard from '../InnerWorld/ShoutFireworkCard'
+import PlantCodex from '../InnerWorld/PlantCodex'
+import TimeCapsuleCard from '../InnerWorld/TimeCapsuleCard'
 import { createGarden3DEngine } from './gardenEngine'
 
 const API_BASE = import.meta.env.VITE_API_BASE || '/api'
@@ -40,10 +47,13 @@ const STATUE_QUOTES = [
 export default function Garden3DScene() {
   const isGardenOpen = useWorldStore(s => s.isGardenOpen)
   const setGardenOpen = useWorldStore(s => s.setGardenOpen)
+  const preferredGardenSlot = useWorldStore(s => s.preferredGardenSlot)
 
   const plants = useEmotionStore(s => s.plants)
   const energyPoints = useEmotionStore(s => s.energyPoints)
   const addPlant = useEmotionStore(s => s.addPlant)
+  const removePlant = useEmotionStore(s => s.removePlant)
+  const clearPlants = useEmotionStore(s => s.clearPlants)
   const waterPlant = useEmotionStore(s => s.waterPlant)
   const harvestPlant = useEmotionStore(s => s.harvestPlant)
   const regrowPlant = useEmotionStore(s => s.regrowPlant)
@@ -67,6 +77,15 @@ export default function Garden3DScene() {
   const [harvestModalOpen, setHarvestModalOpen] = useState(false)
   const [glimmerDraft, setGlimmerDraft] = useState('')
   const [sendingGlimmer, setSendingGlimmer] = useState(false)
+  const [shoutModalOpen, setShoutModalOpen] = useState(false)
+  const [diaryOpen, setDiaryOpen] = useState(false)
+
+  useEffect(() => {
+    if (isGardenOpen && Number.isInteger(preferredGardenSlot)) {
+      setSelectedSlot(preferredGardenSlot)
+      showToast(`🌱 刚获得的新种子已落在第 ${preferredGardenSlot + 1} 号花格！点「4秒呼吸浇水」看着它拔节盛放`)
+    }
+  }, [isGardenOpen, preferredGardenSlot])
 
   const slots = buildGardenSlots(plants)
   const selectedPlant = slots[selectedSlot] || null
@@ -292,13 +311,34 @@ export default function Garden3DScene() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => engineRef.current?.resetCamera()}
-          className="pointer-events-auto px-3 py-2 rounded-xl text-xs font-mono bg-slate-900/75 text-cyan-100 border border-white/25 backdrop-blur-md hover:bg-slate-900/90 transition-colors inline-flex items-center gap-1 shadow-lg"
-        >
-          <RotateCcw size={13} /> 重置视角
-        </button>
+        <div className="flex items-center gap-1.5 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setShoutModalOpen(true)}
+            className="px-2.5 py-2 rounded-xl text-xs font-mono font-bold bg-amber-500/85 text-slate-950 border border-amber-200/75 backdrop-blur-md hover:bg-amber-400 transition-colors inline-flex items-center gap-1 shadow-lg"
+            title="在花园里对着电子喇叭喊出压力，炸开烟火"
+          >
+            <Megaphone size={13} /> <span className="hidden sm:inline">喊出压力</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setDiaryOpen(true)}
+            className="px-2.5 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500/80 text-slate-950 border border-emerald-200/75 backdrop-blur-md hover:bg-emerald-400 transition-colors inline-flex items-center gap-1 shadow-lg"
+            title="查看我的花园情绪日记、植物图鉴与 7 天时光胶囊"
+          >
+            <BookOpen size={13} /> <span className="hidden sm:inline">情绪日记</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => engineRef.current?.resetCamera()}
+            className="px-2.5 py-2 rounded-xl text-xs font-mono bg-slate-900/75 text-cyan-100 border border-white/25 backdrop-blur-md hover:bg-slate-900/90 transition-colors inline-flex items-center gap-1 shadow-lg"
+            title="重置 3D 视角"
+          >
+            <RotateCcw size={13} /> <span className="hidden md:inline">重置视角</span>
+          </button>
+        </div>
       </div>
 
       {/* 底部沉浸式照料控制台 */}
@@ -395,9 +435,9 @@ export default function Garden3DScene() {
                           type="button"
                           onClick={() => setHarvestModalOpen(true)}
                           className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-pink-400/55 bg-pink-500/20 text-pink-100 hover:bg-pink-500/35 transition-colors"
-                          title="可选：写一句鼓励短句随花漂流，额外多得 +5 烟火值"
+                          title="可选：把这朵盛放的花与一句鼓励送给同校同学，传递快乐（+20⚡）"
                         >
-                          <Heart size={14} /> 采摘并送微光（+20⚡）
+                          <Heart size={14} /> 💐 采花送同学（+20⚡）
                         </button>
                       </>
                     ) : (
@@ -551,6 +591,149 @@ export default function Garden3DScene() {
                 </button>
               </div>
             </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      {/* 花园内 · 喊出压力放烟火弹窗 */}
+      <AnimatePresence>
+        {shoutModalOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-30 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div className="w-full max-w-md rounded-2xl border border-amber-400/45 bg-[#09131d] p-4 space-y-3 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold text-amber-200 inline-flex items-center gap-1.5">
+                  <Megaphone size={15} /> 在 3D 花园里喊出压力 · 炸开烟火
+                </p>
+                <button type="button" onClick={() => setShoutModalOpen(false)} className="text-white/55 hover:text-white">
+                  <X size={16} />
+                </button>
+              </div>
+              <ShoutFireworkCard
+                locationName={gardenTitle}
+                onBurst={({ msg }) => {
+                  addEnergy(10, '秘密花园')
+                  setShoutModalOpen(false)
+                  showToast(`${msg}（+10 烟火值）`)
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* 花园内 · 整合版「情绪日记本 + 植物图鉴 + 时光胶囊」抽屉 */}
+      <AnimatePresence>
+        {diaryOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-30 bg-black/65 backdrop-blur-sm flex justify-end"
+            onClick={() => setDiaryOpen(false)}
+          >
+            <motion.div
+              initial={{ x: 340 }}
+              animate={{ x: 0 }}
+              exit={{ x: 340 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              onClick={e => e.stopPropagation()}
+              className="w-full max-w-md h-full bg-[#06131c]/95 border-l border-emerald-400/30 p-4 overflow-y-auto space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between pb-2 border-b border-emerald-400/20">
+                <div>
+                  <p className="text-sm font-bold text-emerald-200 inline-flex items-center gap-1.5">
+                    <BookOpen size={15} /> 花园情绪日记本 · {plants.length} 株记录
+                  </p>
+                  <p className="text-[10px] font-mono text-emerald-200/60 mt-0.5">
+                    所有情绪打卡、植物图鉴与时光胶囊均仅保存在你的本机浏览器
+                  </p>
+                </div>
+                <button type="button" onClick={() => setDiaryOpen(false)} className="p-1 text-white/60 hover:text-white">
+                  <X size={18} />
+                </button>
+              </div>
+
+              <TimeCapsuleCard />
+              <PlantCodex />
+
+              <div className="rounded-xl border border-cyan-400/20 bg-black/30 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-mono font-bold text-cyan-200">
+                    📝 情绪打卡时间轴（最近 12 条）
+                  </span>
+                  <div className="inline-flex items-center gap-1.5">
+                    {plants.length > 0 && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), plants }, null, 2)], { type: 'application/json' })
+                            const url = URL.createObjectURL(blob)
+                            const a = document.createElement('a')
+                            a.href = url
+                            a.download = `garden-diary-${Date.now()}.json`
+                            a.click()
+                            URL.revokeObjectURL(url)
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded border border-cyan-400/30 text-cyan-200 hover:bg-cyan-500/15"
+                        >
+                          <Download size={11} /> 导出
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearPlants()
+                            showToast('已清空本机全部情绪日记记录')
+                          }}
+                          className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-1 rounded border border-red-400/35 text-red-200 hover:bg-red-500/20"
+                        >
+                          <Trash2 size={11} /> 清空
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {plants.length === 0 ? (
+                  <p className="text-xs text-cyan-200/55 text-center py-4">
+                    还没有日记记录，去种下你的第一颗情绪种子吧 🌱
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {[...plants].reverse().slice(0, 12).map((p) => {
+                      const v = resolvePlantVisual(p.plantType)
+                      return (
+                        <div key={p.id} className="rounded-lg border border-white/10 bg-slate-950/60 p-2.5 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-mono text-emerald-200 font-semibold">
+                              {v.name} · {p.locationName || '秘密花园'}
+                            </p>
+                            {p.echoText && (
+                              <p className="text-xs text-cyan-100/75 mt-1 leading-relaxed">{p.echoText}</p>
+                            )}
+                            <p className="text-[9px] font-mono text-white/40 mt-1">
+                              {p.timestamp ? new Date(p.timestamp).toLocaleString('zh-CN') : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => removePlant(p.id)}
+                            className="shrink-0 p-1 text-white/35 hover:text-red-300"
+                            title="删除该条记录"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

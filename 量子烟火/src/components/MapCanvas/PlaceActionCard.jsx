@@ -5,10 +5,10 @@ import { useWorldStore } from '../../store/worldStore'
 import { CAMPUS_INNER_LOCATIONS, CAMPUS_CANTEENS, campus } from '../../config/campus'
 
 const TYPE_LABELS = {
-  canteen: campus.sceneType === 'community' ? '社区烟火点' : '校园食堂',
-  academic: campus.sceneType === 'community' ? '社区生活点' : '教学科研地标',
-  outdoor: campus.sceneType === 'community' ? '社区公园 / 通勤点' : '户外空间',
-  dorm: campus.sceneType === 'community' ? '居民小区' : '学生宿舍区',
+  canteen: campus.sceneType === 'community' ? '🍽️ 现实生活红黑榜点位' : '🍽️ 食堂红黑榜点位',
+  academic: campus.sceneType === 'community' ? '🌱 情绪安放点' : '🌱 校园情绪安放点',
+  outdoor: campus.sceneType === 'community' ? '🌱 情绪安放点' : '🌱 户外情绪安放点',
+  dorm: campus.sceneType === 'community' ? '🌱 情绪安放点' : '🌱 宿舍情绪安放点',
 }
 
 /**
@@ -70,10 +70,10 @@ export default function PlaceActionCard() {
             </div>
           </div>
 
-          <p className="text-xs text-white/65 leading-relaxed mt-2">
+          <p className="text-xs text-white/75 leading-relaxed mt-2">
             {matchedOuter
-              ? (matchedOuter.desc || '点击即可进入表世界吐槽改写，生成五维战力图。')
-              : '点击即可带着这处片区记忆进入里世界倾诉（也可随时改选「不关联地点」）。'}
+              ? (matchedOuter.desc || '该点位支持「现实生活红黑榜」：可查看该店热评红黑榜、撰写 12 种文体点评并生成五维战力海报。')
+              : '该点位属于「里世界情绪安放点」（不参与餐饮点评）：可在此自由倾诉、绽放烟火并领取种子去 3D 花园种下。'}
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -81,18 +81,18 @@ export default function PlaceActionCard() {
               <button
                 type="button"
                 onClick={() => openInnerAtLocation(matchedInner.id)}
-                className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-mono border border-cyan-400/45 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 transition-colors touch-target"
+                className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-cyan-300/65 bg-cyan-500/25 text-white hover:bg-cyan-500/35 transition-colors touch-target"
               >
-                <Sparkles size={13} /> 在此安放情绪
+                <Sparkles size={13} /> 在此倾诉 · 领种子放烟火
               </button>
             )}
             {matchedOuter && (
               <button
                 type="button"
                 onClick={() => openOuterAtPlace(matchedOuter.id)}
-                className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-mono border border-orange-400/45 bg-orange-500/20 text-orange-200 hover:bg-orange-500/30 transition-colors touch-target"
+                className="flex-1 min-w-[130px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-mono font-bold border border-orange-300/65 bg-orange-500/28 text-white hover:bg-orange-500/40 transition-colors touch-target"
               >
-                <Flame size={13} /> {campus.sceneType === 'community' ? '点评这家烟火点' : '吐槽这家食堂'}
+                <Flame size={13} /> 看红黑榜 & 写点评
               </button>
             )}
           </div>

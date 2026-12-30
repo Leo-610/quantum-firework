@@ -127,15 +127,15 @@ const SEED_ROASTS = {
 }
 
 const TABS = [
-  { id: 'hot', label: '热梗榜', Icon: Flame },
-  { id: 'risk', label: '避坑踩雷', Icon: AlertTriangle },
-  { id: 'value', label: '性价比红榜', Icon: Trophy },
+  { id: 'hot', label: '🔥 综合热榜', Icon: Flame },
+  { id: 'risk', label: '🖤 黑榜避坑', Icon: AlertTriangle },
+  { id: 'value', label: '❤️ 红榜好评', Icon: Trophy },
 ]
 
 /**
- * 表世界 · 吐槽排行榜（自动融合用户真实吐槽记录 + 场景热梗榜，支持单条展开查看完整评论）
+ * 表世界 · 现实生活红黑榜（支持全校总榜，也支持按 filterCanteenId 按地点聚合展示）
  */
-export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onClose }) {
+export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onClose, filterCanteenId = '', filterCanteenName = '' }) {
   const logs = useFoodStore(s => s.logs)
   const [tab, setTab] = useState('hot')
   const [expanded, setExpanded] = useState(true)
@@ -172,20 +172,27 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
       isMine: true,
     }))
 
-    const merged = [...userItems, ...seeds].map((item) => ({
+    let merged = [...userItems, ...seeds].map((item) => ({
       ...item,
       displayLikes: item.likes + (votes[item.id] ? 1 : 0),
       voted: Boolean(votes[item.id]),
     }))
 
+    if (filterCanteenId) {
+      merged = merged.filter(
+        item => item.canteenId === filterCanteenId || (filterCanteenName && item.canteenName === filterCanteenName)
+      )
+    }
+
+    const limit = filterCanteenId ? 3 : 5
     if (tab === 'risk') {
-      return merged.sort((a, b) => (b.radar?.risk || 0) - (a.radar?.risk || 0) || b.displayLikes - a.displayLikes).slice(0, 5)
+      return merged.sort((a, b) => (b.radar?.risk || 0) - (a.radar?.risk || 0) || b.displayLikes - a.displayLikes).slice(0, limit)
     }
     if (tab === 'value') {
-      return merged.sort((a, b) => (b.radar?.price || 0) - (a.radar?.price || 0) || b.displayLikes - a.displayLikes).slice(0, 5)
+      return merged.sort((a, b) => (b.radar?.price || 0) - (a.radar?.price || 0) || b.displayLikes - a.displayLikes).slice(0, limit)
     }
-    return merged.sort((a, b) => b.displayLikes - a.displayLikes).slice(0, 5)
-  }, [logs, tab, votes])
+    return merged.sort((a, b) => b.displayLikes - a.displayLikes).slice(0, limit)
+  }, [logs, tab, votes, filterCanteenId, filterCanteenName])
 
   const rankBadge = (idx) => (idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`)
 
@@ -199,10 +206,10 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
         >
           <Trophy size={14} className="text-amber-300 shrink-0" />
           <span className="text-xs font-mono font-bold text-orange-200 truncate">
-            {campus.shortName} · 吐槽排行榜
+            {filterCanteenName ? `${filterCanteenName} · 红黑榜` : `${campus.shortName} · 现实生活红黑榜`}
           </span>
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-300/90">
-            TOP {rankedList.length}
+            {rankedList.length > 0 ? `TOP ${rankedList.length}` : '待首发'}
           </span>
         </button>
         {inDrawer ? (
@@ -252,6 +259,11 @@ export default function RoastLeaderboard({ onPickCanteen, inDrawer = false, onCl
           </div>
 
           <div className={`space-y-2 ${inDrawer ? 'max-h-[54vh] overflow-y-auto pr-0.5' : ''}`}>
+            {rankedList.length === 0 && (
+              <p className="text-[11px] text-orange-200/65 text-center py-3 font-mono">
+                这里还没有红黑榜点评，在下方写下第一条点评霸占榜首吧！
+              </p>
+            )}
             {rankedList.map((item, idx) => {
               const isLong = item.quote.length > 42
               const isOpen = Boolean(openQuotes[item.id])

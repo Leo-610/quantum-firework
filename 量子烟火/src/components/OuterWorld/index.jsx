@@ -12,6 +12,7 @@ import StyleRewriter from './StyleRewriter'
 import OuterFoodDisclaimer, { FoodResultNotice } from './OuterFoodDisclaimer'
 import QuantumEmberCard from './QuantumEmberCard'
 import ShareCardGenerator from './ShareCardGenerator'
+import RoastLeaderboard from './RoastLeaderboard'
 import Sigil from '../Sigil'
 
 const CANTEENS = CAMPUS_CANTEENS.map(c => ({ ...c, Icon: Building2 }))
@@ -112,9 +113,11 @@ export default function OuterWorldPanel({ isMobile = false }) {
         <Sigil variant="outer" icon={Flame} size={isMobile ? 44 : 52} />
         <div className="text-center">
           <h2 className="font-display text-lg font-bold neon-text-orange tracking-widest">
-            表 · 世 · 界
+            表 世 界 · 现 实 生 活 红 黑 榜
           </h2>
-          <p className="text-xs text-orange-400/50 mt-1 font-mono">OUTER WORLD · 虎扑烟火</p>
+          <p className="text-[11px] text-orange-300/75 mt-1 font-mono">
+            选定食堂/周边点位 → 看该地红黑榜热评 → 同处写文豪点评
+          </p>
         </div>
       </div>
 
@@ -150,6 +153,13 @@ export default function OuterWorldPanel({ isMobile = false }) {
           ))}
         </div>
       </div>
+
+      {/* 选定地点专属红黑榜（吐槽输入与地点榜单二合一，告别入口分散） */}
+      <RoastLeaderboard
+        filterCanteenId={selectedCanteen}
+        filterCanteenName={CANTEENS.find(c => c.id === selectedCanteen)?.name || ''}
+        onPickCanteen={setSelectedCanteen}
+      />
 
       {/* 菜品名称 */}
       <div>
