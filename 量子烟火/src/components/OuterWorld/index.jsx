@@ -40,8 +40,10 @@ export default function OuterWorldPanel({ isMobile = false }) {
   const addLog = useFoodStore(s => s.addLog)
   const foodLogs = useFoodStore(s => s.logs)
   const addEnergy = useEmotionStore(s => s.addEnergy)
-  const alreadyRoastedHere = (foodLogs || []).some(l => l.canteenId === selectedCanteen)
-  const currentCanteenName = CANTEENS.find(c => c.id === selectedCanteen)?.name || '当前地点'
+  const todayStr = new Date().toISOString().slice(0, 10)
+  const alreadyAwardedToday = (foodLogs || []).some(
+    l => l.canteenId === selectedCanteen && String(l.timestamp || '').slice(0, 10) === todayStr
+  )
 
   useEffect(() => {
     if (preferredOuterPlaceId && CANTEENS.some(c => c.id === preferredOuterPlaceId)) {
@@ -76,7 +78,7 @@ export default function OuterWorldPanel({ isMobile = false }) {
   }
 
   const handleSubmit = async () => {
-    if (!review.trim() || isLoading || alreadyRoastedHere) return
+    if (!review.trim() || isLoading) return
     setIsLoading(true)
     setResult(null)
     setError(null)
@@ -100,7 +102,9 @@ export default function OuterWorldPanel({ isMobile = false }) {
         rewritten_text: data.rewritten_text || '',
         radar_data: data.radar_data || null,
       })
-      addEnergy(10, canteen?.name || '')
+      if (!alreadyAwardedToday) {
+        addEnergy(10, canteen?.name || '')
+      }
     } catch (e) {
       console.error('美食工作流错误:', e)
       setError('文豪出走神了，稍候再试试？')
@@ -197,37 +201,29 @@ export default function OuterWorldPanel({ isMobile = false }) {
       {/* 文体选择 */}
       <StyleRewriter selected={style} onSelect={setStyle} isMobile={isMobile} />
 
-      {/* 提交（一个地点限吐槽 1 次） */}
-      {alreadyRoastedHere ? (
-        <div className="rounded-xl border border-amber-400/40 bg-amber-500/12 p-3 text-center space-y-1.5">
-          <p className="text-xs font-mono font-bold text-amber-100">
-            ✅ 你已吐槽过「{currentCanteenName}」（每个地点限吐槽 1 次）
-          </p>
-          <p className="text-[11px] text-amber-100/75">
-            可以给上方榜单里的热评点 <strong className="text-pink-200">🌸 送花</strong>，或切换上方其他食堂继续吐槽！
-          </p>
-        </div>
-      ) : (
-        <button
-          onClick={handleSubmit}
-          disabled={isLoading || !review.trim()}
-          className={`
-            btn-ember w-full py-3.5 text-sm tracking-wider transition-all touch-target
-            ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
-          `}
-        >
-          {isLoading ? (
-            <span className="flex items-center justify-center gap-2">
-              <span className="inline-block w-4 h-4 border-2 border-orange-400/30 border-t-orange-400 rounded-full animate-spin" />
-              文豪正在创作...
-            </span>
-          ) : (
-            <span className="inline-flex items-center justify-center gap-2">
-              <Sparkles size={14} /> 一键文豪化吐槽（本点位限 1 次）
-            </span>
-          )}
-        </button>
-      )}
+      {/* 提交（可多次吐槽不同菜品，同地点每日首条领 +10 烟火值防刷分） */}
+      <button
+        onClick={handleSubmit}
+        disabled={isLoading || !review.trim()}
+        className={`
+          btn-ember w-full py-3.5 text-sm tracking-wider transition-all touch-target
+          ${isLoading ? 'opacity-50 cursor-not-allowed' : ''}
+        `}
+      >
+        {isLoading ? (
+          <span className="flex items-center justify-center gap-2">
+            <span className="inline-block w-4 h-4 border-2 border-orange-400/30 border-t-orange-400 rounded-full animate-spin" />
+            文豪正在创作...
+          </span>
+        ) : (
+          <span className="inline-flex items-center justify-center gap-2">
+            <Sparkles size={14} />
+            {alreadyAwardedToday
+              ? '一键文豪化吐槽 · 生成战力图（可自由再评其他菜品）'
+              : '一键文豪化吐槽 · 生成战力图（今日首评 +10⚡）'}
+          </span>
+        )}
+      </button>
 
       {/* 错误提示 */}
       {error && (
